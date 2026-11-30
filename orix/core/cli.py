@@ -561,8 +561,10 @@ def run_eval(json_output, output):
     }
     serialized = json.dumps(payload, indent=2, ensure_ascii=False)
     if output:
-        with open(output, "w", encoding="utf-8") as report_file: report_file.write(serialized + "\n")
-        console.print(f"[green]JSON scorecard written to {output}[/green]")
+        with open(output, "w", encoding="utf-8") as report_file:
+            report_file.write(serialized + "\n")
+        if not json_output:
+            console.print(f"[green]JSON scorecard written to {output}[/green]")
 
     if json_output:
         click.echo(serialized)
