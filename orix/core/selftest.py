@@ -55,6 +55,9 @@ class OrixSelfTest:
         # 12. Agent OBSERVE-ACT execution check (using MockProvider)
         checks.append(self._check_agent())
 
+        # 13. Persistent task control plane
+        checks.append(self._check_task_engine())
+
         return checks
 
     def _check_package(self) -> Dict[str, Any]:
@@ -173,5 +176,34 @@ class OrixSelfTest:
             return {"name": "Agent", "status": mutated, "details": "Observe-Act Agent loop successfully ran tool calls."}
         except Exception as e:
             return {"name": "Agent", "status": False, "details": str(e)}
+        finally:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+
+    def _check_task_engine(self) -> Dict[str, Any]:
+        from orix.core.task_engine import AgentRegistry, CallableAgentAdapter, TaskEngine
+
+        temp_dir = tempfile.mkdtemp()
+        try:
+            registry = AgentRegistry()
+            registry.register(CallableAgentAdapter(
+                "self-test-agent",
+                lambda context, task_input: {"verified_input": task_input},
+            ))
+            engine = TaskEngine(temp_dir, registry=registry, max_concurrency=1)
+            task = engine.submit("self-test-agent", {"probe": True})
+            result = engine.run_task(task.id)
+            event_types = {event.event_type for event in engine.events(task.id)}
+            passed = (
+                result.status == "completed"
+                and result.output == {"verified_input": {"probe": True}}
+                and {"task.queued", "task.started", "task.completed"}.issubset(event_types)
+            )
+            return {
+                "name": "Task Control Plane",
+                "status": passed,
+                "details": "Persistent lifecycle, adapter execution, output storage, and event journal verified.",
+            }
+        except Exception as e:
+            return {"name": "Task Control Plane", "status": False, "details": str(e)}
         finally:
             shutil.rmtree(temp_dir, ignore_errors=True)
