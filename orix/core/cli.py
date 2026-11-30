@@ -525,39 +525,76 @@ def memory_remove(category, key):
 
 
 @cli.command(name="eval")
-def run_eval():
-    """Run the deterministic AI agent evaluation suite."""
+@click.option("--json", "json_output", is_flag=True, help="Print machine-readable JSON results.")
+@click.option("--output", type=click.Path(dir_okay=False), default=None, help="Write the JSON scorecard to a file.")
+def run_eval(json_output, output):
+    """Run independent, behavior-verified coding-agent benchmarks."""
+    import json
     from orix.core.eval import OrixEvaluationSuite
 
-    console.print("\n[bold green]📊 Orix Developer OS Agent Evaluation Suite 📊[/bold green]\n")
-    with console.status("[bold cyan]Running evaluations inside isolated sandboxes..."):
-        suite = OrixEvaluationSuite()
-        results = suite.run_evaluations()
+    suite = OrixEvaluationSuite()
+    if not json_output:
+        console.print("\n[bold green]Orix Agent Evaluation[/bold green]\n")
+        console.print("[dim]Each task is checked independently; agent claims are not accepted as proof.[/dim]")
+    try:
+        if json_output:
+            results = suite.run_evaluations()
+        else:
+            with console.status("[bold cyan]Running benchmark tasks in temporary workspaces..."):
+                results = suite.run_evaluations()
+    except KeyboardInterrupt:
+        console.print("[bold yellow]Evaluation interrupted.[/bold yellow]")
+        raise click.exceptions.Exit(130)
 
-    table = Table(title="Agent Scorecard Metrics", border_style="cyan")
-    table.add_column("Task ID", style="cyan")
-    table.add_column("Evaluation Scenario")
-    table.add_column("Task Completion", justify="center")
-    table.add_column("Iterations", justify="right")
-    table.add_column("Approx Tokens", justify="right")
-    table.add_column("Notes")
+    passed = sum(1 for item in results if item.get("status") == "passed")
+    failed = sum(1 for item in results if item.get("status") == "failed")
+    errors = sum(1 for item in results if item.get("status") in {"error", "interrupted"})
+    payload = {
+        "schema_version": 1,
+        "suite": "orix-agent-eval",
+        "summary": {
+            "total": len(results), "passed": passed, "failed": failed,
+            "errors": errors,
+            "pass_rate": round((passed / len(results)) * 100, 1) if results else 0.0,
+        },
+        "results": results,
+    }
+    serialized = json.dumps(payload, indent=2, ensure_ascii=False)
+    if output:
+        with open(output, "w", encoding="utf-8") as report_file:
+            report_file.write(serialized + "\n")
+        if not json_output:
+            console.print(f"[green]JSON scorecard written to {output}[/green]")
 
-    total_completed = 0
-    for r in results:
-        status_str = "[green]PASS[/green]" if r["completed"] else "[red]FAIL[/red]"
-        if r["completed"]:
-            total_completed += 1
-        table.add_row(
-            r["id"],
-            r["name"],
-            status_str,
-            str(r["iterations"]),
-            str(r["tokens_approx"]),
-            r["notes"]
+    if json_output:
+        click.echo(serialized)
+    else:
+        table = Table(title="Orix Evaluation Scorecard", border_style="cyan")
+        table.add_column("Task", style="cyan")
+        table.add_column("Scenario")
+        table.add_column("Result", justify="center")
+        table.add_column("Iterations", justify="right")
+        table.add_column("Approx. tokens", justify="right")
+        table.add_column("Duration", justify="right")
+        table.add_column("Independent evidence")
+        for item in results:
+            status = item.get("status", "failed")
+            label = {"passed": "[green]PASS[/green]", "failed": "[red]FAIL[/red]",
+                     "error": "[yellow]ERROR[/yellow]", "interrupted": "[yellow]STOPPED[/yellow]"}.get(status, status.upper())
+            table.add_row(
+                item["id"], item["name"], label,
+                str(item["iterations"]), f'{item["tokens_approx"]:,}',
+                f'{item.get("duration_seconds", 0):.2f}s', item["notes"],
+            )
+        console.print(table)
+        console.print(
+            f"\n[bold]Score: {passed}/{len(results)} passed "
+            f"({payload['summary']['pass_rate']}%)[/bold]  "
+            f"[red]{failed} failed[/red]  [yellow]{errors} errors[/yellow]\n"
         )
 
-    console.print(table)
-    console.print(f"\n[bold green]Final Evaluation Score: {total_completed}/{len(results)} Tasks Passed[/bold green]\n")
+    if failed or errors or len(results) != len(suite.tasks()):
+        raise click.exceptions.Exit(1)
 
 
 @cli.command(name="self-test")

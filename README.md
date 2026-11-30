@@ -29,7 +29,7 @@ To make Orix trustworthy, all features are classified by their stability and rea
 - **Evidence-Driven Diagnostics (`orix doctor`)**: Severity-categorized project health scorecard mapping issues to clear scores.
 - **Code Explain Analyzer (`orix explain`)**: Statically parses directory layouts or source file components, imports, and risks.
 - **Model-Agnostic Providers**: Pluggable support for OpenAI, Anthropic, Gemini, OpenRouter, and local Ollama interfaces.
-- **Deterministic Agent Evaluator (`orix eval`)**: Automated metrics logging (token counts, iterations, passes) across isolated test sandboxes.
+- **Behavior-Verified Agent Evaluation (`orix eval`)**: Five task-based benchmarks with independent validators, truthful pass/fail/error outcomes, and JSON scorecards. See [Evaluation documentation](docs/EVAL.md).
 - **Release Validation Gate (`orix self-test`)**: Click-driven validation checking 100% of the active Orix sub-systems.
 
 ### 🧪 Experimental (Subject to change)
@@ -92,7 +92,7 @@ orix doctor
 # Graph file structure and explain flow
 orix explain orix/core/cli.py
 
-# Run sandboxed agent evaluation scorecard
+# Run behavior-verified agent evaluation scorecard
 orix eval
 
 # List local Ollama and configured cloud model statuses
