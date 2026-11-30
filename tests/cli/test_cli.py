@@ -8,7 +8,7 @@ def test_cli_help():
     runner = CliRunner()
     result = runner.invoke(cli, ["--help"])
     assert result.exit_code == 0
-    assert "Orix X: Universal Dev CLI" in result.output
+    assert "Orix: a modular developer environment and engineering CLI." in result.output
 
 def test_cli_version():
     runner = CliRunner()
