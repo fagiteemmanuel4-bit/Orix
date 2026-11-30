@@ -31,16 +31,16 @@ The doctor checks whether each executable is on `PATH` and reads its version. Cl
 
 ```bash
 # Automatic selection: Codex, then Claude Code, then Gemini CLI
-orix run "Inspect this repository and identify the highest-risk defects"
+orix agents run "Inspect this repository and identify the highest-risk defects"
 
 # Explicit agent
-orix run "Review the authentication flow" --agent claude-code
+orix agents run "Review the authentication flow" --agent claude-code
 
 # Permit workspace edits
-orix run "Implement the missing validation" --agent codex --edit --allow-shell
+orix agents run "Implement the missing validation" --agent codex --edit --allow-shell
 
 # Structured task record
-orix run "Summarize the architecture" --json-output
+orix agents run "Summarize the architecture" --json-output
 ```
 
 The default is read-only. `--edit` grants workspace write access. `--allow-shell` additionally grants shell execution and requires `--edit`. Use these flags only when the task needs those capabilities.
