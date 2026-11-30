@@ -104,6 +104,27 @@ orix self-test
 
 ---
 
+### Built-in project scaffolding
+
+Orix includes a deterministic starter generator adapted from the strongest part of Orix X. It is independent of third-party framework plugins and supports:
+
+- Django and FastAPI, with SQLite or PostgreSQL configuration.
+- React (Vite), Next.js, and Flutter starters.
+- Optional Dockerfiles; Compose configuration for Python services.
+- Safe project-name validation and protection against overwriting an existing directory.
+
+Examples:
+
+```bash
+orix scaffold inventory-api --framework fastapi --database postgres --docker
+orix scaffold storefront --framework nextjs
+orix scaffold mobile-client --framework flutter
+```
+
+The generated projects are starter foundations, not production-ready deployments. Authentication is intentionally not generated as a fake hard-coded login; configure a real identity provider and production secrets before shipping.
+
+---
+
 ## 🧪 Development & Testing
 
 Orix prioritizes rigorous automated verification. Run the full test suite with 55+ passing tests across indexer, toolbox, doctor, agent, and security boundaries:
