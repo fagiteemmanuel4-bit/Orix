@@ -117,10 +117,10 @@ def test_codex_adapter_streams_events_and_checkpoints_provider_session(monkeypat
 
     from orix.core.agent_coordinator import CodexAdapter
 
-    output = "\\n".join([
+    output = "\n".join([
         json.dumps({"type": "thread.started", "thread_id": "thread-abc"}),
         json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "Changes completed."}}),
-    ]) + "\\n"
+    ]) + "\n"
 
     class FakeProcess:
         stdout = io.StringIO(output)
