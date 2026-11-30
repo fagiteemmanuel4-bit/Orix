@@ -144,7 +144,7 @@ def test_nonzero_agent_exit_is_a_failure(tmp_path, monkeypatch):
 
     class FakeProcess:
         returncode = 2
-        def communicate(self, timeout=None):
+        def communicate(self, input=None, timeout=None):
             return "", "authentication required"
         def poll(self):
             return 2
