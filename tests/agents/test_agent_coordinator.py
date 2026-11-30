@@ -191,3 +191,8 @@ def test_gemini_parser_returns_final_response_not_prompt_echo(tmp_path):
     response, metadata = adapter.parse_output(output, context)
     assert response == chr(10).join(["I inspected the files.", "Final result"])
     assert metadata["stats"] == {"tokens": 12}
+
+def test_agent_permission_flags_must_be_json_booleans(tmp_path):
+    context = FakeContext(tmp_path, ["agent.execute", "workspace.read", "workspace.write"])
+    with pytest.raises(AgentIntegrationError, match="JSON booleans"):
+        ClaudeCodeAdapter().execute(context, {"prompt": "inspect", "allow_edits": "false"})
