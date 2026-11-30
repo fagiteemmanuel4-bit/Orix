@@ -163,3 +163,7 @@ def test_non_json_output_fails_instead_of_being_stringified(tmp_path):
     result = engine.run_task(task.id)
     assert result.status == "failed"
     assert "not JSON serializable" in result.error
+
+def test_worker_liveness_probe_recognizes_current_process():
+    import os
+    assert TaskEngine._process_is_alive(os.getpid())
