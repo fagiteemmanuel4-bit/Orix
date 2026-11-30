@@ -192,12 +192,20 @@ class TaskEngine:
         self.db_path = Path(db_path) if db_path else self.workspace / DEFAULT_DB
         if not self.db_path.is_absolute():
             self.db_path = (self.workspace / self.db_path).resolve()
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        try:
+            os.chmod(self.db_path.parent, 0o700)
+        except OSError:
+            pass
         self.registry = registry or AgentRegistry()
         self.max_concurrency = max_concurrency
         self.permission_policy = permission_policy or self._default_permission_policy
         self._lock = threading.RLock()
         self._initialize()
+        try:
+            os.chmod(self.db_path, 0o600)
+        except OSError:
+            pass
         self._recover_orphaned_runs()
 
     @staticmethod
@@ -299,6 +307,7 @@ class TaskEngine:
         identifier = task_id or str(uuid.uuid4())
         now = _utcnow()
         with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
             try:
                 db.execute(
                     """INSERT INTO tasks
@@ -313,6 +322,7 @@ class TaskEngine:
                 "INSERT INTO task_events(task_id,event_type,timestamp,payload_json) VALUES(?,?,?,?)",
                 (identifier, "task.queued", now, _json({"agent": agent, "permissions": grants})),
             )
+            db.commit()
         return self.get(identifier)
 
     def get(self, task_id: str) -> Task:
@@ -503,6 +513,7 @@ class TaskEngine:
             raise InvalidTaskTransition(f"Cannot finish task from '{task.status}' as '{status}'.")
         now = _utcnow()
         with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
             db.execute(
                 """UPDATE tasks SET status=?,output_json=?,error=?,updated_at=?,finished_at=?,
                    worker_pid=NULL WHERE id=?""",
@@ -512,6 +523,7 @@ class TaskEngine:
                 "INSERT INTO task_events(task_id,event_type,timestamp,payload_json) VALUES(?,?,?,?)",
                 (task_id, f"task.{status}", now, _json({"error": error} if error else {"has_output": output_json is not None})),
             )
+            db.commit()
 
     def _interrupt(self, task_id: str, reason: str) -> None:
         task = self.get(task_id)
