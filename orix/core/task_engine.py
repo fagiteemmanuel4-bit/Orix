@@ -146,6 +146,11 @@ class TaskContext:
         self.task_id = task_id
         self.permissions = frozenset(permissions)
 
+    @property
+    def workspace(self) -> Path:
+        """Resolved workspace assigned to this task's execution engine."""
+        return self._engine.workspace
+
     def require(self, permission: str) -> None:
         if permission not in self.permissions and "admin" not in self.permissions:
             raise PermissionDenied(f"Task '{self.task_id}' lacks permission '{permission}'.")
