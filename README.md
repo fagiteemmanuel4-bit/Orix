@@ -30,6 +30,7 @@ To make Orix trustworthy, all features are classified by their stability and rea
 - **Code Explain Analyzer (`orix explain`)**: Statically parses directory layouts or source file components, imports, and risks.
 - **Model-Agnostic Providers**: Pluggable support for OpenAI, Anthropic, Gemini, OpenRouter, and local Ollama interfaces.
 - **Persistent Task Control Plane (`orix task`)**: SQLite-backed task lifecycle, durable inputs/outputs, structured events, explicit resume, task permissions, bounded concurrency, and a provider-neutral agent adapter contract. See [Task Engine documentation](docs/TASK_ENGINE.md).
+- **Local Coding-Agent Coordinator (`orix agents`, `orix run`)**: One CLI interface for installed Codex, Claude Code, and Gemini CLI tools, reusing their existing local login without Orix model API keys. See [Agent Integration documentation](docs/AGENT_INTEGRATIONS.md).
 - **Behavior-Verified Agent Evaluation (`orix eval`)**: Five task-based benchmarks with independent validators, truthful pass/fail/error outcomes, and JSON scorecards. See [Evaluation documentation](docs/EVAL.md).
 - **Release Validation Gate (`orix self-test`)**: Click-driven validation checking 100% of the active Orix sub-systems.
 
@@ -99,6 +100,12 @@ orix eval
 
 # List local Ollama and configured cloud model statuses
 orix ai models
+
+# Discover local coding agents and run a task through the coordinator
+orix agents list
+orix agents doctor
+orix run "Inspect this repository and identify high-risk defects"
+orix run "Implement the missing validation" --agent codex --edit --allow-shell
 
 # Queue and dispatch work through a registered agent adapter
 orix task agents
