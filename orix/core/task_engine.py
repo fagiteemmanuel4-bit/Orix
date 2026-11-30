@@ -447,10 +447,8 @@ class TaskEngine:
             with ThreadPoolExecutor(max_workers=self.max_concurrency, thread_name_prefix="orix-task") as pool:
                 futures = {pool.submit(self.run_task, task_id): task_id for task_id in pending}
                 for future in as_completed(futures):
-                    before = self.get(futures[future]).status
-                    after = future.result().status
-                    if after != before:
-                        progressed = True
+                    future.result()
+            progressed = any(self.get(task_id).status != "queued" for task_id in pending)
             if not progressed:
                 # Another process may own a matching concurrency key. Do not busy-loop.
                 break
