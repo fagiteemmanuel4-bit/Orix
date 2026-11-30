@@ -29,6 +29,7 @@ To make Orix trustworthy, all features are classified by their stability and rea
 - **Evidence-Driven Diagnostics (`orix doctor`)**: Severity-categorized project health scorecard mapping issues to clear scores.
 - **Code Explain Analyzer (`orix explain`)**: Statically parses directory layouts or source file components, imports, and risks.
 - **Model-Agnostic Providers**: Pluggable support for OpenAI, Anthropic, Gemini, OpenRouter, and local Ollama interfaces.
+- **Persistent Task Control Plane (`orix task`)**: SQLite-backed task lifecycle, durable inputs/outputs, structured events, explicit resume, task permissions, bounded concurrency, and a provider-neutral agent adapter contract. See [Task Engine documentation](docs/TASK_ENGINE.md).
 - **Behavior-Verified Agent Evaluation (`orix eval`)**: Five task-based benchmarks with independent validators, truthful pass/fail/error outcomes, and JSON scorecards. See [Evaluation documentation](docs/EVAL.md).
 - **Release Validation Gate (`orix self-test`)**: Click-driven validation checking 100% of the active Orix sub-systems.
 
@@ -44,6 +45,7 @@ To make Orix trustworthy, all features are classified by their stability and rea
 orix/
 ├── core/
 │   ├── cli.py             # Click-based CLI commands and entry points
+│   ├── task_engine.py     # Persistent task lifecycle, scheduler, events, and agent registry
 │   ├── architect.py       # Heuristic and structural system blueprinting
 │   ├── forge.py           # Multi-stage resumable project scaffolding workflow
 │   ├── ai_providers.py    # Model-agnostic AI provider abstractions
@@ -98,6 +100,12 @@ orix eval
 # List local Ollama and configured cloud model statuses
 orix ai models
 
+# Queue and dispatch work through a registered agent adapter
+orix task agents
+orix task submit my-agent --input '{"prompt":"Inspect the API"}' --permission workspace.read
+orix task dispatch
+orix task list
+
 # Run full sub-system diagnostics release gate
 orix self-test
 ```
@@ -127,7 +135,7 @@ The generated projects are starter foundations, not production-ready deployments
 
 ## 🧪 Development & Testing
 
-Orix prioritizes rigorous automated verification. Run the full test suite with 55+ passing tests across indexer, toolbox, doctor, agent, and security boundaries:
+Orix prioritizes rigorous automated verification. Run the full test suite across the task engine, indexer, toolbox, doctor, agent, and security boundaries:
 
 ```bash
 pytest
