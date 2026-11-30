@@ -156,3 +156,10 @@ def test_resume_requires_interrupted_state_and_available_attempt(tmp_path):
     with pytest.raises(TaskError):
         # Recovery has one attempt consumed; max_attempts=1 prohibits another attempt.
         engine2.resume(task.id)
+
+def test_non_json_output_fails_instead_of_being_stringified(tmp_path):
+    engine = make_engine(tmp_path, lambda ctx, value: object())
+    task = engine.submit("test-agent", "work")
+    result = engine.run_task(task.id)
+    assert result.status == "failed"
+    assert "not JSON serializable" in result.error
