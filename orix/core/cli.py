@@ -902,11 +902,11 @@ def agents_doctor():
             console.print(f"  Executable: {status.executable}")
         if status.version:
             console.print(f"  Version: {status.version}")
-        console.print("  Login: managed by the agent CLI; Orix does not request or store provider API keys.")
+        console.print("  Login: handled by the agent CLI; Orix does not store API keys.")
         if status.detail:
             console.print(f"  {status.detail}")
 
-@cli.command(name="run")
+@agents_group.command(name="run")
 @click.argument("prompt")
 @click.option("--agent", "agent_name", default="auto", show_default=True, type=click.Choice(["auto", "codex", "claude-code", "gemini-cli"]))
 @click.option("--edit", "allow_edits", is_flag=True, help="Grant the selected agent workspace write access.")
@@ -914,7 +914,7 @@ def agents_doctor():
 @click.option("--model", default=None, help="Optional model override supported by the selected CLI.")
 @click.option("--timeout", "timeout_seconds", type=click.IntRange(min=1, max=7200), default=1800, show_default=True)
 @click.option("--json-output", is_flag=True, help="Print the complete structured task result as JSON.")
-def run_agent(prompt, agent_name, allow_edits, allow_shell, model, timeout_seconds, json_output):
+def agents_run(prompt, agent_name, allow_edits, allow_shell, model, timeout_seconds, json_output):
     """Run an engineering task through any supported local coding agent."""
     from dataclasses import asdict
     from orix.core.agent_coordinator import AgentCoordinator
