@@ -1,3 +1,11 @@
+## [Unreleased]
+
+### Fixed
+- Rebuilt `orix eval` around five task-based benchmarks with independent validators.
+- Removed permissive completion checks that treated marker text, unchanged files, or unverified scans as success.
+- Added structured statuses, per-task duration, evidence notes, JSON output, and non-zero exit status for failed evaluations.
+- Added regression tests and documented evaluation behavior and safety limitations.
+
 # Changelog\n\n## Unreleased\n- Added built-in Django, FastAPI, React, Next.js, and Flutter scaffolding with database and Docker options.\n- Added validation and overwrite protection to generated project creation.\n\n# Changelog
 
 All notable changes to Orix X will be documented in this file.
