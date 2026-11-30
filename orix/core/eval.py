@@ -21,7 +21,7 @@ Validator = Callable[[Path], tuple[bool, str]]
 
 
 class EvaluationDependencyError(RuntimeError):
-    \"\"\"A local dependency required by a benchmark is unavailable.\"\"\"
+    """A local dependency required by a benchmark is unavailable."""
 
 
 
@@ -116,7 +116,7 @@ assert handler() == {"status": "ok"}, "health handler returned an unexpected res
     except subprocess.TimeoutExpired:
         return False, "Health endpoint runtime check exceeded 10 seconds."
     if result.returncode:
-        detail = (result.stdout + "\\n" + result.stderr).strip()[-1000:]
+        detail = (result.stdout + "\n" + result.stderr).strip()[-1000:]
         return False, f"Health endpoint runtime check failed: {detail}"
     return True, "AST and runtime checks confirm /health is registered and returns status=ok."
 
@@ -234,7 +234,7 @@ assert callable(namespace[{helper_name!r}]), "shared helper is not callable"
     except subprocess.TimeoutExpired:
         return False, "Refactor runtime check exceeded 10 seconds."
     if result.returncode:
-        detail = (result.stdout + "\\n" + result.stderr).strip()[-1000:]
+        detail = (result.stdout + "\n" + result.stderr).strip()[-1000:]
         return False, f"Refactor runtime check failed: {detail}"
     return True, "Both functions use one shared helper and pass runtime behavior checks."
 
