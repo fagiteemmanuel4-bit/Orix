@@ -123,6 +123,7 @@ class LocalCodingAgent:
 
         lines: queue.Queue[Optional[str]] = queue.Queue()
         captured: List[str] = []
+        captured_chars = 0
         session_id: Optional[str] = None
         final_text: Optional[str] = None
         overflow = False
@@ -168,8 +169,12 @@ class LocalCodingAgent:
                 if line is None:
                     reader_finished = True
                     continue
-                if sum(map(len, captured)) < MAX_CAPTURE_CHARS:
-                    captured.append(line)
+                if captured_chars < MAX_CAPTURE_CHARS:
+                    remaining = MAX_CAPTURE_CHARS - captured_chars
+                    captured.append(line[:remaining])
+                    captured_chars += min(len(line), remaining)
+                    if len(line) > remaining:
+                        overflow = True
                 else:
                     overflow = True
                 try:
@@ -245,7 +250,7 @@ class LocalCodingAgent:
         return None
 
     def _message_text(self, event: Mapping[str, Any]) -> Optional[str]:
-        for key in ("result", "text", "message"):
+        for key in ("result", "text", "content", "message"):
             value = event.get(key)
             if isinstance(value, str) and value.strip():
                 return value
