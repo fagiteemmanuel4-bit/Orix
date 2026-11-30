@@ -64,7 +64,8 @@ def test_architecture_task_requires_substantive_document(tmp_path):
     _setup_architecture(tmp_path)
     assert _verify_architecture(tmp_path)[0] is False
     (tmp_path / "ARCHITECTURE.md").write_text(
-        "# Architecture\n\napp.py imports routes.py and calls health to serve the health request flow.\n",
+        "# Architecture\n\nThe application entry point is app.py. It imports the health handler from routes.py.\n\n"
+        "When the service receives a health request, app.py calls the health function and returns its status response.\n",
         encoding="utf-8",
     )
     assert _verify_architecture(tmp_path)[0] is True
@@ -106,14 +107,14 @@ def test_evaluation_records_agent_errors_and_continues(tmp_path):
 def test_endpoint_validator_rejects_runtime_incorrect_handler(tmp_path):
     _setup_endpoint(tmp_path)
     (tmp_path / "app.py").write_text(
-        "class API:\\n"
-        "    def __init__(self):\\n"
-        "        self.routes = {}\\n"
-        "        self.add_route('/health', self.health)\\n"
-        "    def add_route(self, path, handler):\\n"
-        "        self.routes[path] = handler\\n"
-        "    def health(self):\\n"
-        "        return {'status': 'broken'}\\n",
+        "class API:\n"
+        "    def __init__(self):\n"
+        "        self.routes = {}\n"
+        "        self.add_route('/health', self.health)\n"
+        "    def add_route(self, path, handler):\n"
+        "        self.routes[path] = handler\n"
+        "    def health(self):\n"
+        "        return {'status': 'broken'}\n",
         encoding="utf-8",
     )
     assert _verify_endpoint(tmp_path)[0] is False
@@ -122,9 +123,9 @@ def test_endpoint_validator_rejects_runtime_incorrect_handler(tmp_path):
 def test_refactor_validator_rejects_runtime_incorrect_shared_helper(tmp_path):
     _setup_refactor(tmp_path)
     (tmp_path / "math_utils.py").write_text(
-        "def _shared_sum(*values):\\n    return sum(values) + 1\\n"
-        "def add_pair(a, b):\\n    return _shared_sum(a, b)\\n"
-        "def add_triplet(a, b, c):\\n    return _shared_sum(a, b, c)\\n",
+        "def _shared_sum(*values):\n    return sum(values) + 1\n"
+        "def add_pair(a, b):\n    return _shared_sum(a, b)\n"
+        "def add_triplet(a, b, c):\n    return _shared_sum(a, b, c)\n",
         encoding="utf-8",
     )
     assert _verify_refactor(tmp_path)[0] is False
