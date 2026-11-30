@@ -23,6 +23,7 @@ from orix.core.permissions import PermissionManager
 from orix.core.memory import LocalMemoryStore
 from orix.core.config import ConfigManager
 from orix.core.task_engine import AgentRegistry, CallableAgentAdapter, Task, TaskContext, TaskEngine
+from orix.core.agent_coordinator import AgentCoordinator, ClaudeCodeAdapter, CodexCLIAdapter, GeminiCLIAdapter
 
 __all__ = [
     "cli",
@@ -41,4 +42,8 @@ __all__ = [
     "TaskContext",
     "AgentRegistry",
     "CallableAgentAdapter",
+    "AgentCoordinator",
+    "ClaudeCodeAdapter",
+    "CodexCLIAdapter",
+    "GeminiCLIAdapter",
 ]
