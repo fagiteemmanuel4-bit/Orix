@@ -251,9 +251,6 @@ class TaskEngine:
             columns = {row["name"] for row in db.execute("PRAGMA table_info(tasks)").fetchall()}
             if "worker_pid" not in columns:
                 db.execute("ALTER TABLE tasks ADD COLUMN worker_pid INTEGER")
-            columns = {row["name"] for row in db.execute("PRAGMA table_info(tasks)").fetchall()}
-            if "worker_pid" not in columns:
-                db.execute("ALTER TABLE tasks ADD COLUMN worker_pid INTEGER")
 
     def _recover_orphaned_runs(self, *, force: bool = False) -> None:
         with closing(self._connect()) as db:
