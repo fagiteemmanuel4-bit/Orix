@@ -1,5 +1,6 @@
-from pathlib import Path
+import pytest
 
+import orix.core.eval as eval_module
 from orix.core.eval import (
     OrixEvaluationSuite,
     _setup_syntax,
@@ -12,6 +13,7 @@ from orix.core.eval import (
     _verify_architecture,
     _setup_refactor,
     _verify_refactor,
+    EvaluationDependencyError,
 )
 
 
@@ -98,3 +100,38 @@ def test_evaluation_records_agent_errors_and_continues(tmp_path):
     assert all(result["status"] == "error" for result in results)
     assert all("provider unavailable" in result["notes"] for result in results)
     assert all(result["tokens_approx"] == 12 for result in results)
+
+
+
+def test_endpoint_validator_rejects_runtime_incorrect_handler(tmp_path):
+    _setup_endpoint(tmp_path)
+    (tmp_path / "app.py").write_text(
+        "class API:\\n"
+        "    def __init__(self):\\n"
+        "        self.routes = {}\\n"
+        "        self.add_route('/health', self.health)\\n"
+        "    def add_route(self, path, handler):\\n"
+        "        self.routes[path] = handler\\n"
+        "    def health(self):\\n"
+        "        return {'status': 'broken'}\\n",
+        encoding="utf-8",
+    )
+    assert _verify_endpoint(tmp_path)[0] is False
+
+
+def test_refactor_validator_rejects_runtime_incorrect_shared_helper(tmp_path):
+    _setup_refactor(tmp_path)
+    (tmp_path / "math_utils.py").write_text(
+        "def _shared_sum(*values):\\n    return sum(values) + 1\\n"
+        "def add_pair(a, b):\\n    return _shared_sum(a, b)\\n"
+        "def add_triplet(a, b, c):\\n    return _shared_sum(a, b, c)\\n",
+        encoding="utf-8",
+    )
+    assert _verify_refactor(tmp_path)[0] is False
+
+
+def test_pytest_dependency_is_reported_separately(tmp_path, monkeypatch):
+    _setup_test(tmp_path)
+    monkeypatch.setattr(eval_module.importlib.util, "find_spec", lambda name: None)
+    with pytest.raises(EvaluationDependencyError, match="pytest is required"):
+        _verify_test(tmp_path)
