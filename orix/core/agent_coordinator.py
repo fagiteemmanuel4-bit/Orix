@@ -392,6 +392,8 @@ class AgentCoordinator:
         max_attempts: int = 2,
         concurrency_key: Optional[str] = None,
     ):
+        if not allow_write or not allow_shell:
+            raise TaskError("Agent execution requires explicit workspace.write and shell.execute grants.")
         permissions = []
         if allow_write:
             permissions.append("workspace.write")
