@@ -45,7 +45,7 @@ orix agents run "Summarize the architecture" --json-output
 
 The default is read-only. `--edit` grants workspace write access. `--allow-shell` additionally grants shell execution and requires `--edit`. Use these flags only when the task needs those capabilities.
 
-The Codex CLI's writable sandbox also enables command execution inside the workspace. Orix therefore requires both `workspace.write` and `shell.execute` before enabling Codex's writable mode. Claude Code receives an explicit tool allowlist and its non-interactive permission prompt mode. Gemini CLI uses its `auto_edit` approval mode for edits; Orix does not enable Gemini's `--yolo` mode.
+Codex's `workspace-write` sandbox allows edits inside the workspace. Orix disables Codex's `shell_tool` by default, including in writable mode, and only enables it when the task explicitly grants both `workspace.write` and `shell.execute`. Claude Code receives an explicit tool allowlist and its non-interactive permission prompt mode. Gemini CLI uses its `auto_edit` approval mode for edits; Orix does not enable Gemini's `--yolo` mode.
 
 ## Shared task engine
 
@@ -68,7 +68,7 @@ Third-party adapters can still be registered with the existing `orix.agents` Pyt
 - Child processes run with the current user's OS permissions and inherit the environment needed by the local agent. Orix does not copy environment variables into task records or event payloads.
 - Agent output may contain project data. It is persisted in the local Orix task database; avoid sending secrets in prompts and do not treat the local database as encrypted storage.
 - Claude Code shell access is enabled only with the explicit `--allow-shell` grant. That tool is not protected by a separate Orix OS sandbox. Use a disposable or otherwise restricted workspace for untrusted code.
-- Codex uses its `read-only` sandbox by default and `workspace-write` only when explicit write and shell permissions are granted. Never use a full-access mode for routine Orix tasks.
+- Codex uses its `read-only` sandbox by default and `workspace-write` when write access is granted. Its shell tool stays disabled unless shell access is separately granted. Never use a full-access mode for routine Orix tasks.
 - Gemini CLI's shell execution is not enabled by this adapter. File editing is supported through its `auto_edit` approval mode.
 - Agent CLI versions and authentication flows change independently of Orix. A failed or incompatible CLI invocation is recorded as a failed task, not a successful result.
 - Prompts are sent through standard input rather than embedded in child-process arguments. The adapter currently captures the CLI's completed output before normalizing its event stream; it does not yet provide live token-by-token terminal streaming.
