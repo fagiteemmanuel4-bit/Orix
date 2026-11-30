@@ -17,7 +17,7 @@ def test_agents_list_reports_local_cli_availability(tmp_path, monkeypatch):
 
 def test_run_requires_explicit_write_and_shell_approval():
     result = CliRunner().invoke(
-        cli, ["run", "--agent", "codex", "Fix a bug"]
+        cli, ["agents", "run", "--agent", "codex", "Fix a bug"]
     )
     assert result.exit_code != 0
     assert "--allow-write" in result.output
