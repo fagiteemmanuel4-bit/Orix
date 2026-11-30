@@ -29,6 +29,7 @@ To make Orix trustworthy, all features are classified by their stability and rea
 - **Evidence-Driven Diagnostics (`orix doctor`)**: Severity-categorized project health scorecard mapping issues to clear scores.
 - **Code Explain Analyzer (`orix explain`)**: Statically parses directory layouts or source file components, imports, and risks.
 - **Model-Agnostic Providers**: Pluggable support for OpenAI, Anthropic, Gemini, OpenRouter, and local Ollama interfaces.
+- **Local Coding-Agent Coordinator**: One Orix interface for locally installed Codex CLI, Claude Code, and Gemini CLI, using each agent's own sign-in with no Orix model API-key setup. See [Agent Coordinator documentation](docs/AGENT_COORDINATOR.md).
 - **Persistent Task Control Plane (`orix task`)**: SQLite-backed task lifecycle, durable inputs/outputs, structured events, explicit resume, task permissions, bounded concurrency, and a provider-neutral agent adapter contract. See [Task Engine documentation](docs/TASK_ENGINE.md).
 - **Behavior-Verified Agent Evaluation (`orix eval`)**: Five task-based benchmarks with independent validators, truthful pass/fail/error outcomes, and JSON scorecards. See [Evaluation documentation](docs/EVAL.md).
 - **Release Validation Gate (`orix self-test`)**: Click-driven validation checking 100% of the active Orix sub-systems.
