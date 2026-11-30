@@ -22,6 +22,7 @@ from orix.core.indexer import WorkspaceIndexer
 from orix.core.permissions import PermissionManager
 from orix.core.memory import LocalMemoryStore
 from orix.core.config import ConfigManager
+from orix.core.task_engine import AgentRegistry, CallableAgentAdapter, Task, TaskContext, TaskEngine
 
 __all__ = [
     "cli",
@@ -35,4 +36,9 @@ __all__ = [
     "PermissionManager",
     "LocalMemoryStore",
     "ConfigManager",
+    "TaskEngine",
+    "Task",
+    "TaskContext",
+    "AgentRegistry",
+    "CallableAgentAdapter",
 ]
