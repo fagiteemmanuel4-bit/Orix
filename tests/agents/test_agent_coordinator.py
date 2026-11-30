@@ -179,3 +179,15 @@ def test_auto_selection_prefers_a_signed_in_agent(monkeypatch):
     monkeypatch.setattr("orix.core.agent_coordinator.subprocess.run", fake_run)
     coordinator = AgentCoordinator()
     assert coordinator.choose("auto") == "claude-code"
+
+def test_gemini_parser_returns_final_response_not_prompt_echo(tmp_path):
+    adapter = GeminiCLIAdapter()
+    context = FakeContext(tmp_path)
+    output = "\\n".join([
+        json.dumps({"type": "message", "message": {"role": "user", "content": "inspect this"}}),
+        json.dumps({"type": "message", "message": {"role": "assistant", "content": "I inspected the files."}}),
+        json.dumps({"type": "result", "response": "Final result", "stats": {"tokens": 12}}),
+    ])
+    response, metadata = adapter.parse_output(output, context)
+    assert response == "I inspected the files.\\nFinal result"
+    assert metadata["stats"] == {"tokens": 12}
