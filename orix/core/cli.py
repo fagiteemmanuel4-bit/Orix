@@ -533,11 +533,15 @@ def run_eval(json_output, output):
     from orix.core.eval import OrixEvaluationSuite
 
     suite = OrixEvaluationSuite()
-    console.print("\n[bold green]Orix Agent Evaluation[/bold green]\n")
-    console.print("[dim]Each task is checked independently; agent claims are not accepted as proof.[/dim]")
+    if not json_output:
+        console.print("\n[bold green]Orix Agent Evaluation[/bold green]\n")
+        console.print("[dim]Each task is checked independently; agent claims are not accepted as proof.[/dim]")
     try:
-        with console.status("[bold cyan]Running benchmark tasks in temporary workspaces..."):
+        if json_output:
             results = suite.run_evaluations()
+        else:
+            with console.status("[bold cyan]Running benchmark tasks in temporary workspaces..."):
+                results = suite.run_evaluations()
     except KeyboardInterrupt:
         console.print("[bold yellow]Evaluation interrupted.[/bold yellow]")
         raise click.exceptions.Exit(130)
