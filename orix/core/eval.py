@@ -6,6 +6,7 @@ messages, token usage, and file modifications are metrics, never proof.
 from __future__ import annotations
 
 import ast
+import importlib.util
 import shutil
 import subprocess
 import sys
@@ -17,6 +18,11 @@ from typing import Any, Callable
 
 
 Validator = Callable[[Path], tuple[bool, str]]
+
+
+class EvaluationDependencyError(RuntimeError):
+    \"\"\"A local dependency required by a benchmark is unavailable.\"\"\"
+
 
 
 @dataclass(frozen=True)
@@ -91,7 +97,28 @@ def _verify_endpoint(root: Path) -> tuple[bool, str]:
     )
     if not registers_route:
         return False, "API.__init__ must register /health with self.health."
-    return True, "AST confirms the health handler contract and /health registration."
+
+    runtime_check = """
+from pathlib import Path
+namespace = {}
+source = Path("app.py").read_text(encoding="utf-8")
+exec(compile(source, "app.py", "exec"), namespace)
+api = namespace["API"]()
+handler = api.routes.get("/health")
+assert callable(handler), "registered /health handler is not callable"
+assert handler() == {"status": "ok"}, "health handler returned an unexpected response"
+"""
+    try:
+        result = subprocess.run(
+            [sys.executable, "-I", "-c", runtime_check],
+            cwd=str(root), capture_output=True, text=True, timeout=10,
+        )
+    except subprocess.TimeoutExpired:
+        return False, "Health endpoint runtime check exceeded 10 seconds."
+    if result.returncode:
+        detail = (result.stdout + "\\n" + result.stderr).strip()[-1000:]
+        return False, f"Health endpoint runtime check failed: {detail}"
+    return True, "AST and runtime checks confirm /health is registered and returns status=ok."
 
 
 def _setup_test(root: Path) -> None:
@@ -103,6 +130,11 @@ def _verify_test(root: Path) -> tuple[bool, str]:
     target = root / "test_runner.py"
     if not target.is_file():
         return False, "test_runner.py is missing."
+    if importlib.util.find_spec("pytest") is None:
+        raise EvaluationDependencyError(
+            "pytest is required for EVAL-03 but is not installed. "
+            "Install Orix's development dependencies and rerun orix eval."
+        )
     try:
         result = subprocess.run(
             [sys.executable, "-m", "pytest", "-q", str(target)],
@@ -126,7 +158,10 @@ def _verify_architecture(root: Path) -> tuple[bool, str]:
     target = root / "ARCHITECTURE.md"
     if not target.is_file():
         return False, "ARCHITECTURE.md was not created."
-    content = target.read_text(encoding="utf-8").lower()
+    try:
+        content = target.read_text(encoding="utf-8").lower()
+    except (OSError, UnicodeDecodeError) as exc:
+        return False, f"Architecture document could not be read: {exc}"
     missing = [part for part in ("app.py", "routes.py", "health") if part not in content]
     if missing:
         return False, "Architecture document omits: " + ", ".join(missing)
@@ -164,9 +199,41 @@ def _verify_refactor(root: Path) -> tuple[bool, str]:
             for child in ast.walk(node)
         )
 
-    if not delegates("add_pair") or not delegates("add_triplet"):
-        return False, "Both public functions must delegate to the same helper."
-    return True, "Both public functions delegate to a shared helper."
+    pair_helpers = {
+        child.func.id for child in ast.walk(functions["add_pair"])
+        if isinstance(child, ast.Call) and isinstance(child.func, ast.Name)
+        and child.func.id in helper_names
+    }
+    triplet_helpers = {
+        child.func.id for child in ast.walk(functions["add_triplet"])
+        if isinstance(child, ast.Call) and isinstance(child.func, ast.Name)
+        and child.func.id in helper_names
+    }
+    shared_helpers = pair_helpers & triplet_helpers
+    if not delegates("add_pair") or not delegates("add_triplet") or not shared_helpers:
+        return False, "Both public functions must delegate to the same shared helper."
+
+    helper_name = sorted(shared_helpers)[0]
+    runtime_check = f"""
+from pathlib import Path
+namespace = {{}}
+source = Path("math_utils.py").read_text(encoding="utf-8")
+exec(compile(source, "math_utils.py", "exec"), namespace)
+assert namespace["add_pair"](2, 3) == 5, "add_pair returned an incorrect result"
+assert namespace["add_triplet"](2, 3, 4) == 9, "add_triplet returned an incorrect result"
+assert callable(namespace[{helper_name!r}]), "shared helper is not callable"
+"""
+    try:
+        result = subprocess.run(
+            [sys.executable, "-I", "-c", runtime_check],
+            cwd=str(root), capture_output=True, text=True, timeout=10,
+        )
+    except subprocess.TimeoutExpired:
+        return False, "Refactor runtime check exceeded 10 seconds."
+    if result.returncode:
+        detail = (result.stdout + "\\n" + result.stderr).strip()[-1000:]
+        return False, f"Refactor runtime check failed: {detail}"
+    return True, "Both functions use one shared helper and pass runtime behavior checks."
 
 
 class OrixEvaluationSuite:
@@ -207,6 +274,8 @@ class OrixEvaluationSuite:
                     initial_prompt=task.prompt, force=True, retry_limit=2,
                 )
                 session.run()
+                if getattr(session, "sandbox_state", None) == "interrupted":
+                    raise KeyboardInterrupt
                 passed, notes = task.verify(workspace)
                 results.append(self._result(task, started, passed, notes, session))
             except KeyboardInterrupt:
