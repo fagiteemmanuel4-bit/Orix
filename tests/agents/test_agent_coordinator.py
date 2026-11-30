@@ -60,6 +60,7 @@ def test_codex_command_uses_local_auth_and_restricted_workspace_sandbox(tmp_path
     assert command[command.index("--sandbox") + 1] == "read-only"
     assert "--ask-for-approval" in command
     assert "never" in command
+    assert command[-1] == "-"
     assert not any("API_KEY" in item for item in command)
 
 
@@ -97,7 +98,7 @@ def test_gemini_command_uses_headless_json_and_safe_edit_mode(tmp_path):
         "/usr/bin/gemini", "inspect", tmp_path,
         allow_edits=True, allow_shell=False, model=None,
     )
-    assert "--prompt" in command
+    assert "--prompt" not in command
     assert command[command.index("--output-format") + 1] == "stream-json"
     assert command[command.index("--approval-mode") + 1] == "auto_edit"
 
@@ -118,7 +119,7 @@ def test_adapter_executes_without_shell_and_returns_structured_result(tmp_path, 
 
     class FakeProcess:
         returncode = 0
-        def communicate(self, timeout=None):
+        def communicate(self, input=None, timeout=None):
             return (
                 json.dumps({"type": "thread.started", "thread_id": "thread-1"}) + "\n" +
                 json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "Done."}}),
