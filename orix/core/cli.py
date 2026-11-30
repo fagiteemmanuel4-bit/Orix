@@ -712,8 +712,11 @@ def _task_engine():
     """Build the task engine and load installed Orix agent adapter entry points."""
     from importlib import metadata
     from orix.core.task_engine import AgentRegistry, TaskEngine
+    from orix.core.agent_coordinator import AgentCoordinator
 
     registry = AgentRegistry()
+    coordinator = AgentCoordinator()
+    coordinator.register_into(registry)
     discovered = metadata.entry_points()
     adapters = discovered.select(group="orix.agents") if hasattr(discovered, "select") else discovered.get("orix.agents", [])
     for entry in adapters:
@@ -862,6 +865,86 @@ def task_cancel(task_id):
     except Exception as exc:
         raise click.ClickException(str(exc)) from exc
     console.print(f"Task {item.id}: {item.status}")
+
+
+# --- Unified local coding-agent coordinator ---
+@cli.group(name="agents")
+def agents_group():
+    """Discover and inspect locally installed coding agents."""
+    pass
+
+@agents_group.command(name="list")
+def agents_list():
+    """List supported coding-agent CLIs detected on PATH."""
+    from orix.core.agent_coordinator import AgentCoordinator
+    coordinator = AgentCoordinator()
+    table = Table(title="Orix Coding Agents")
+    table.add_column("Agent", style="cyan")
+    table.add_column("Status")
+    table.add_column("Version")
+    table.add_column("Authentication")
+    for status in coordinator.statuses:
+        table.add_row(status.display_name, "[green]Installed[/green]" if status.installed else "[yellow]Not found[/yellow]", status.version or "—", status.authentication.replace("_", " "))
+    console.print(table)
+    if not coordinator.available():
+        console.print("Install Claude Code, Codex CLI, or Gemini CLI and sign in through its normal CLI login.")
+
+@agents_group.command(name="doctor")
+def agents_doctor():
+    """Check local agent executables and explain authentication ownership."""
+    from orix.core.agent_coordinator import AgentCoordinator
+    coordinator = AgentCoordinator()
+    for status in coordinator.statuses:
+        state = "available" if status.installed else "missing"
+        console.print(f"{status.display_name}: {state}")
+        if status.executable:
+            console.print(f"  Executable: {status.executable}")
+        if status.version:
+            console.print(f"  Version: {status.version}")
+        console.print("  Login: managed by the agent CLI; Orix does not request or store provider API keys.")
+        if status.detail:
+            console.print(f"  {status.detail}")
+
+@cli.command(name="run")
+@click.argument("prompt")
+@click.option("--agent", "agent_name", default="auto", show_default=True, type=click.Choice(["auto", "codex", "claude-code", "gemini-cli"]))
+@click.option("--edit", "allow_edits", is_flag=True, help="Grant the selected agent workspace write access.")
+@click.option("--allow-shell", is_flag=True, help="Grant shell execution; also requires --edit.")
+@click.option("--model", default=None, help="Optional model override supported by the selected CLI.")
+@click.option("--timeout", "timeout_seconds", type=click.IntRange(min=1, max=7200), default=1800, show_default=True)
+@click.option("--json-output", is_flag=True, help="Print the complete structured task result as JSON.")
+def run_agent(prompt, agent_name, allow_edits, allow_shell, model, timeout_seconds, json_output):
+    """Run an engineering task through any supported local coding agent."""
+    from dataclasses import asdict
+    from orix.core.agent_coordinator import AgentCoordinator
+    coordinator = AgentCoordinator()
+    try:
+        selected = coordinator.choose(agent_name)
+        if allow_shell and not allow_edits:
+            raise click.ClickException("--allow-shell requires --edit.")
+        permissions = ["agent.execute", "workspace.read"]
+        if allow_edits:
+            permissions.append("workspace.write")
+        if allow_shell:
+            permissions.append("shell.execute")
+        engine = _task_engine()
+        queued = engine.submit(selected, {"prompt": prompt, "allow_edits": allow_edits, "allow_shell": allow_shell, "model": model, "timeout_seconds": timeout_seconds}, permissions=permissions, max_attempts=1, concurrency_key=str(engine.workspace))
+        result = engine.run_task(queued.id)
+    except click.ClickException:
+        raise
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+    if json_output:
+        console.print_json(data=asdict(result))
+        if result.status != "completed":
+            raise click.exceptions.Exit(1)
+        return
+    console.print(f"Task: {result.id}  |  Agent: {result.agent}  |  Status: {result.status}")
+    if result.status == "completed" and isinstance(result.output, dict):
+        console.print(result.output.get("response", "Agent completed without a response."))
+    else:
+        console.print(f"[red]Agent execution failed:[/red] {result.error or result.status}")
+        raise click.exceptions.Exit(1)
 
 
 if __name__ == "__main__":
