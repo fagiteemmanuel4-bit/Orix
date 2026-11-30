@@ -14,9 +14,9 @@ Orix detects these executables on the current machine's `PATH`. It does not inst
 
 ## No Orix model API keys
 
-Orix does not ask for, store, or forward OpenAI, Anthropic, or Google model API keys for these integrations. Each adapter launches the local CLI and lets that tool use its own existing login/configuration.
+Orix does not ask for, store, or manage OpenAI, Anthropic, or Google model API keys for these integrations. Each adapter launches the local CLI and lets that tool use its own existing login/configuration.
 
-The user may still need to sign in to the chosen agent once using that agent's normal login flow. Depending on the agent and account, the provider may require a subscription login, an API key, or cloud credentials. That authentication belongs to the agent itself, not Orix. Orix does not create credentials or bypass provider billing and access requirements.
+The user may still need to sign in to the chosen agent once using that agent's normal login flow. Depending on the agent and account, the provider may require a subscription login, an API key, or cloud credentials. That authentication belongs to the agent itself, not Orix. Orix launches the CLI with the current process environment so an already-configured local agent can work; it never reads those environment values into task records. Orix does not create credentials or bypass provider billing and access requirements.
 
 ## Discover and diagnose
 
