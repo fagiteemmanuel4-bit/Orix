@@ -183,8 +183,10 @@ class LocalAgentAdapter:
         context.require("agent.execute")
         context.require("workspace.read")
 
-        allow_edits = bool(task_input.get("allow_edits", False))
-        allow_shell = bool(task_input.get("allow_shell", False))
+        allow_edits = task_input.get("allow_edits", False)
+        allow_shell = task_input.get("allow_shell", False)
+        if not isinstance(allow_edits, bool) or not isinstance(allow_shell, bool):
+            raise AgentIntegrationError("allow_edits and allow_shell must be JSON booleans.")
         if allow_edits:
             context.require("workspace.write")
             if self.requires_shell_for_write and not allow_shell:
