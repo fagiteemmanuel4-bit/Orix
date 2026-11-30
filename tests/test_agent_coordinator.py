@@ -110,3 +110,54 @@ def test_missing_local_cli_has_actionable_message(monkeypatch, tmp_path):
     monkeypatch.setattr("orix.core.agent_coordinator.shutil.which", lambda _: None)
     with pytest.raises(AgentNotInstalled, match="Install codex"):
         CodexAdapter().execute(Context(), {"prompt": "Do work"})
+
+def test_codex_adapter_streams_events_and_checkpoints_provider_session(monkeypatch, tmp_path):
+    import io
+    import json
+
+    from orix.core.agent_coordinator import CodexAdapter
+
+    output = "\\n".join([
+        json.dumps({"type": "thread.started", "thread_id": "thread-abc"}),
+        json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "Changes completed."}}),
+    ]) + "\\n"
+
+    class FakeProcess:
+        stdout = io.StringIO(output)
+
+        def poll(self):
+            return 0
+
+        def wait(self, timeout=None):
+            return 0
+
+    class Context:
+        workspace = tmp_path
+        permissions = frozenset({"workspace.write", "shell.execute"})
+        resume_state = None
+
+        def __init__(self):
+            self.events = []
+            self.checkpoints = []
+
+        def require(self, permission):
+            assert permission in self.permissions
+
+        def emit(self, event_type, payload=None):
+            self.events.append((event_type, payload))
+
+        def checkpoint(self, value, label="checkpoint"):
+            self.checkpoints.append((value, label))
+
+        def raise_if_cancelled(self):
+            pass
+
+    monkeypatch.setattr("orix.core.agent_coordinator.shutil.which", lambda _: "/usr/bin/codex")
+    monkeypatch.setattr("orix.core.agent_coordinator.subprocess.Popen", lambda *a, **k: FakeProcess())
+    context = Context()
+    result = CodexAdapter().execute(context, {"prompt": "Fix the issue"})
+
+    assert result["session_id"] == "thread-abc"
+    assert result["result"] == "Changes completed."
+    assert context.checkpoints[0][0]["session_id"] == "thread-abc"
+    assert any(event[0] == "agent.stream.event" for event in context.events)
