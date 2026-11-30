@@ -76,7 +76,7 @@ orix task resume <task-id>
 orix task cancel <task-id>
 ```
 
-Set `ORIX_TASK_CONCURRENCY` to change the default worker count (2). Task data is local to the current workspace's `.orix` directory.
+Set `ORIX_TASK_CONCURRENCY` to change the default worker count (2). Task data is local to the current workspace's `.orix` directory. Orix applies owner-only directory/file permissions where the operating system supports them; SQLite data is not encrypted, so do not put raw credentials or secrets in task inputs, outputs, or checkpoints.
 
 ## Guarantees and limitations
 
