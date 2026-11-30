@@ -6,7 +6,6 @@ Orix never requests, stores, or manages model-provider API keys.
 from __future__ import annotations
 
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -225,7 +224,7 @@ class LocalAgentAdapter:
             process = subprocess.Popen(
                 command,
                 cwd=str(context.workspace),
-                stdin=subprocess.DEVNULL,
+                stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
@@ -233,6 +232,7 @@ class LocalAgentAdapter:
                 errors="replace",
                 shell=False,
             )
+            input_sent = False
             while True:
                 context.raise_if_cancelled()
                 elapsed = time.monotonic() - started
@@ -247,9 +247,14 @@ class LocalAgentAdapter:
                         f"{self.display_name} exceeded the {timeout}-second execution timeout."
                     )
                 try:
-                    stdout, stderr = process.communicate(timeout=0.25)
+                    if input_sent:
+                        stdout, stderr = process.communicate(timeout=0.25)
+                    else:
+                        stdout, stderr = process.communicate(input=prompt.strip(), timeout=0.25)
+                        input_sent = True
                     break
                 except subprocess.TimeoutExpired:
+                    input_sent = True
                     continue
         except KeyboardInterrupt:
             if process and process.poll() is None:
@@ -323,7 +328,7 @@ class ClaudeCodeAdapter(LocalAgentAdapter):
         if allow_shell:
             # Shell access is only enabled when the task explicitly grants shell.execute.
             command.extend(["--allowedTools", "Bash"])
-        command.append(prompt)
+        command.append("-")
         return command
 
     def parse_output(self, stdout, context):
@@ -412,7 +417,7 @@ class GeminiCLIAdapter(LocalAgentAdapter):
     executable = "gemini"
 
     def build_command(self, binary, prompt, workspace, *, allow_edits, allow_shell, model):
-        command = [binary, "--prompt", prompt, "--output-format", "stream-json"]
+        command = [binary, "--output-format", "stream-json"]
         command.extend(["--approval-mode", "auto_edit" if allow_edits else "default"])
         if model:
             command.extend(["--model", model])
