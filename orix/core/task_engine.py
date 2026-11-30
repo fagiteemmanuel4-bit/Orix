@@ -265,7 +265,7 @@ class TaskEngine:
         task_input: Any,
         *,
         permissions: Iterable[str] = (),
-        max_attempts: int = 1,
+        max_attempts: int = 3,
         concurrency_key: Optional[str] = None,
         task_id: Optional[str] = None,
     ) -> Task:
@@ -397,27 +397,33 @@ class TaskEngine:
             self._finish(task.id, "failed", error=f"{type(exc).__name__}: {exc}")
         return self.get(task_id)
 
-    def run_queued(self, *, limit: Optional[int] = None, wait: bool = True) -> List[Task]:
-        """Run queued tasks with a bounded worker pool; each task has its own DB transaction."""
-        queued = self.list_tasks(status="queued", limit=limit or 1000)
-        if not queued:
+    def run_queued(self, *, limit: Optional[int] = None) -> List[Task]:
+        """Drain queued work using a bounded worker pool.
+
+        Tasks sharing a concurrency_key are serialized. The scheduler runs another
+        dispatch round after active tasks finish so blocked tasks are not stranded.
+        """
+        selected_ids = [task.id for task in self.list_tasks(status="queued", limit=limit or 1000)]
+        if limit is not None:
+            selected_ids = selected_ids[:limit]
+        if not selected_ids:
             return []
-        selected = queued[:limit] if limit else queued
-        results: List[Task] = []
-        with ThreadPoolExecutor(max_workers=self.max_concurrency, thread_name_prefix="orix-task") as pool:
-            futures: Dict[Future[Task], str] = {
-                pool.submit(self.run_task, task.id): task.id for task in selected
-            }
-            if wait:
+        while True:
+            pending = [task_id for task_id in selected_ids if self.get(task_id).status == "queued"]
+            if not pending:
+                break
+            progressed = False
+            with ThreadPoolExecutor(max_workers=self.max_concurrency, thread_name_prefix="orix-task") as pool:
+                futures = {pool.submit(self.run_task, task_id): task_id for task_id in pending}
                 for future in as_completed(futures):
-                    results.append(future.result())
-            else:
-                # The pool context waits on shutdown by design; use wait=True for deterministic
-                # CLI execution. Background service lifecycle is intentionally a later milestone.
-                for future in futures:
-                    if future.done():
-                        results.append(future.result())
-        return sorted(results, key=lambda item: item.created_at)
+                    before = self.get(futures[future]).status
+                    after = future.result().status
+                    if after != before:
+                        progressed = True
+            if not progressed:
+                # Another process may own a matching concurrency key. Do not busy-loop.
+                break
+        return [self.get(task_id) for task_id in selected_ids]
 
     def _claim(self, task_id: str) -> Optional[Task]:
         now = _utcnow()
