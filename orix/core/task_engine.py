@@ -38,7 +38,7 @@ def _utcnow() -> str:
 
 
 def _json(value: Any) -> str:
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+    return json.dumps(value, ensure_ascii=False, sort_keys=True)
 
 
 def _loads(value: Optional[str], fallback: Any = None) -> Any:
