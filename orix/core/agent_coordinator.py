@@ -452,7 +452,7 @@ class GeminiCLIAdapter(LocalAgentAdapter):
                         messages.append(content.strip())
         if not messages and stdout.strip():
             return stdout.strip(), metadata
-        return "\\n".join(messages), metadata
+        return "\n".join(messages), metadata
 
 
 class AgentCoordinator:
