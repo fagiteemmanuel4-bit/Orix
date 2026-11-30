@@ -6,9 +6,9 @@ Orix connects to installed coding-agent command-line tools through one provider-
 
 | Orix adapter | Local executable | Non-interactive interface |
 |---|---|---|
-| `codex` | `codex` | `codex exec --json` |
-| `claude-code` | `claude` | `claude -p --output-format stream-json` |
-| `gemini-cli` | `gemini` | `gemini --prompt ... --output-format stream-json` |
+| `codex` | `codex` | `codex exec --json ... -` (prompt via stdin) |
+| `claude-code` | `claude` | `claude -p --output-format stream-json` (prompt via stdin) |
+| `gemini-cli` | `gemini` | `gemini --output-format stream-json` (headless stdin) |
 
 Orix detects these executables on the current machine's `PATH`. It does not install, download, or silently update third-party coding agents.
 
@@ -71,7 +71,7 @@ Third-party adapters can still be registered with the existing `orix.agents` Pyt
 - Codex uses its `read-only` sandbox by default and `workspace-write` only when explicit write and shell permissions are granted. Never use a full-access mode for routine Orix tasks.
 - Gemini CLI's shell execution is not enabled by this adapter. File editing is supported through its `auto_edit` approval mode.
 - Agent CLI versions and authentication flows change independently of Orix. A failed or incompatible CLI invocation is recorded as a failed task, not a successful result.
-- The adapter currently captures the CLI's completed output before normalizing its event stream; it does not yet provide live token-by-token terminal streaming.
+- Prompts are sent through standard input rather than embedded in child-process arguments. The adapter currently captures the CLI's completed output before normalizing its event stream; it does not yet provide live token-by-token terminal streaming.
 - A successful agent process means only that the agent CLI exited successfully. It is not independent proof that generated code is correct. Orix Eval and the independent verification milestone remain responsible for that verdict.
 
 
