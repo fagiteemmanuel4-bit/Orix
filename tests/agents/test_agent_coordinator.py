@@ -163,3 +163,18 @@ def test_agent_task_requires_explicit_capabilities(tmp_path):
     context = FakeContext(tmp_path, ["agent.execute"])
     with pytest.raises(PermissionError):
         CodexCLIAdapter().execute(context, {"prompt": "inspect"})
+
+def test_auto_selection_prefers_a_signed_in_agent(monkeypatch):
+    monkeypatch.setattr(
+        "orix.core.agent_coordinator.shutil.which",
+        lambda name: "/usr/bin/" + name,
+    )
+
+    def fake_run(command, **kwargs):
+        if command[1:] == ["login", "status"]:
+            return SimpleNamespace(stdout="", stderr="not logged in", returncode=1)
+        return SimpleNamespace(stdout="ok", stderr="", returncode=0)
+
+    monkeypatch.setattr("orix.core.agent_coordinator.subprocess.run", fake_run)
+    coordinator = AgentCoordinator()
+    assert coordinator.choose("auto") == "claude-code"
