@@ -14,6 +14,16 @@ The suite creates five independent temporary workspaces and asks the agent to:
 
 Each task has an independent validator. Syntax is checked with Python's AST parser; endpoint and refactor requirements are checked both structurally and by executing the generated code in a short-lived Python subprocess; the test task runs pytest with a 30-second timeout; and the documentation task checks for required repository-specific content. A task is not marked passed because the agent says it succeeded, changes a file, or consumes tokens.
 
+## Installation prerequisite
+
+The EVAL-03 test-repair benchmark requires pytest. Install Orix with the evaluation extra from a repository checkout:
+
+```bash
+pip install -e ".[eval]"
+```
+
+If pytest is unavailable, Orix reports a dependency error for that task instead of misclassifying the environment problem as an agent failure.
+
 ## Usage
 
 ```bash
