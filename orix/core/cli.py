@@ -782,7 +782,7 @@ def run_agent(agent_name, allow_write, allow_shell, timeout_seconds, prompt):
             agent_name,
             {"prompt": prompt, "timeout_seconds": timeout_seconds},
             permissions=("workspace.write", "shell.execute"),
-            max_attempts=1,
+            max_attempts=3,
             concurrency_key=os.getcwd(),
         )
         result = engine.run_task(task.id)
