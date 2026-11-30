@@ -1,0 +1,165 @@
+import json
+import subprocess
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from orix.core.agent_coordinator import (
+    AgentCoordinator,
+    AgentIntegrationError,
+    ClaudeCodeAdapter,
+    CodexCLIAdapter,
+    GeminiCLIAdapter,
+    _redact,
+)
+
+
+class FakeContext:
+    def __init__(self, workspace, permissions=()):
+        self.workspace = Path(workspace)
+        self.permissions = frozenset(permissions)
+        self.events = []
+
+    def require(self, permission):
+        if permission not in self.permissions and "admin" not in self.permissions:
+            raise PermissionError(permission)
+
+    def emit(self, event_type, payload=None):
+        self.events.append((event_type, payload or {}))
+
+    def raise_if_cancelled(self):
+        return None
+
+
+def test_coordinator_registers_only_installed_agents(monkeypatch):
+    monkeypatch.setattr("orix.core.agent_coordinator.shutil.which", lambda name: {
+        "codex": "/usr/bin/codex",
+        "claude": None,
+        "gemini": "/usr/bin/gemini",
+    }[name])
+    monkeypatch.setattr(
+        "orix.core.agent_coordinator.subprocess.run",
+        lambda *args, **kwargs: SimpleNamespace(stdout="v1.0", stderr="", returncode=0),
+    )
+    coordinator = AgentCoordinator()
+    assert coordinator.available() == ["codex", "gemini-cli"]
+    assert coordinator.choose("auto") == "codex"
+    with pytest.raises(AgentIntegrationError):
+        coordinator.choose("claude-code")
+
+
+def test_codex_command_uses_local_auth_and_restricted_workspace_sandbox(tmp_path):
+    adapter = CodexCLIAdapter()
+    command = adapter.build_command(
+        "/usr/bin/codex", "inspect this repo", tmp_path,
+        allow_edits=False, allow_shell=False, model=None,
+    )
+    assert command[:3] == ["/usr/bin/codex", "exec", "--json"]
+    assert "--sandbox" in command
+    assert command[command.index("--sandbox") + 1] == "read-only"
+    assert "--ask-for-approval" in command
+    assert "never" in command
+    assert not any("API_KEY" in item for item in command)
+
+
+def test_codex_write_mode_requires_explicit_shell_grant(tmp_path):
+    adapter = CodexCLIAdapter()
+    with pytest.raises(AgentIntegrationError, match="shell commands"):
+        adapter.execute(
+            FakeContext(tmp_path, ["agent.execute", "workspace.read", "workspace.write"]),
+            {"prompt": "edit a file", "allow_edits": True},
+        )
+
+
+def test_claude_command_uses_plan_mode_by_default(tmp_path):
+    command = ClaudeCodeAdapter().build_command(
+        "/usr/bin/claude", "inspect", tmp_path,
+        allow_edits=False, allow_shell=False, model=None,
+    )
+    assert command[command.index("--permission-mode") + 1] == "plan"
+    assert command[command.index("--permission-prompts") + 1] == "none"
+    assert "Bash" not in command
+
+
+def test_claude_write_and_shell_tools_are_explicit(tmp_path):
+    command = ClaudeCodeAdapter().build_command(
+        "/usr/bin/claude", "change code", tmp_path,
+        allow_edits=True, allow_shell=True, model="sonnet",
+    )
+    tools = command[command.index("--tools") + 1]
+    assert "Edit" in tools and "Write" in tools and "Bash" in tools
+    assert command[command.index("--allowedTools") + 1] == "Bash"
+
+
+def test_gemini_command_uses_headless_json_and_safe_edit_mode(tmp_path):
+    command = GeminiCLIAdapter().build_command(
+        "/usr/bin/gemini", "inspect", tmp_path,
+        allow_edits=True, allow_shell=False, model=None,
+    )
+    assert "--prompt" in command
+    assert command[command.index("--output-format") + 1] == "stream-json"
+    assert command[command.index("--approval-mode") + 1] == "auto_edit"
+
+
+def test_gemini_rejects_unrestricted_shell_access(tmp_path):
+    with pytest.raises(AgentIntegrationError, match="does not expose shell execution"):
+        GeminiCLIAdapter().execute(
+            FakeContext(tmp_path, ["agent.execute", "workspace.read", "workspace.write", "shell.execute"]),
+            {"prompt": "run a shell command", "allow_edits": True, "allow_shell": True},
+        )
+
+
+def test_adapter_executes_without_shell_and_returns_structured_result(tmp_path, monkeypatch):
+    adapter = CodexCLIAdapter()
+    monkeypatch.setattr(adapter, "probe", lambda: SimpleNamespace(
+        installed=True, executable="/usr/bin/codex"
+    ))
+
+    class FakeProcess:
+        returncode = 0
+        def communicate(self, timeout=None):
+            return (
+                json.dumps({"type": "thread.started", "thread_id": "thread-1"}) + "\n" +
+                json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "Done."}}),
+                "",
+            )
+        def poll(self):
+            return 0
+
+    monkeypatch.setattr("orix.core.agent_coordinator.subprocess.Popen", lambda *a, **kw: FakeProcess())
+    context = FakeContext(tmp_path, ["agent.execute", "workspace.read"])
+    result = adapter.execute(context, {"prompt": "inspect"})
+    assert result["response"] == "Done."
+    assert result["thread_id"] == "thread-1"
+    assert any(name == "agent.process_completed" for name, _ in context.events)
+
+
+def test_nonzero_agent_exit_is_a_failure(tmp_path, monkeypatch):
+    adapter = GeminiCLIAdapter()
+    monkeypatch.setattr(adapter, "probe", lambda: SimpleNamespace(
+        installed=True, executable="/usr/bin/gemini"
+    ))
+
+    class FakeProcess:
+        returncode = 2
+        def communicate(self, timeout=None):
+            return "", "authentication required"
+        def poll(self):
+            return 2
+
+    monkeypatch.setattr("orix.core.agent_coordinator.subprocess.Popen", lambda *a, **kw: FakeProcess())
+    context = FakeContext(tmp_path, ["agent.execute", "workspace.read"])
+    with pytest.raises(AgentIntegrationError, match="exit 2"):
+        adapter.execute(context, {"prompt": "inspect"})
+
+
+def test_secret_redaction_handles_bearer_and_api_keys():
+    assert "secret-value" not in _redact("api_key=secret-value")
+    assert "token-value" not in _redact("Bearer token-value")
+
+
+def test_agent_task_requires_explicit_capabilities(tmp_path):
+    context = FakeContext(tmp_path, ["agent.execute"])
+    with pytest.raises(PermissionError):
+        CodexCLIAdapter().execute(context, {"prompt": "inspect"})
