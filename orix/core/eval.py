@@ -199,6 +199,9 @@ def _verify_refactor(root: Path) -> tuple[bool, str]:
             for child in ast.walk(node)
         )
 
+    if "add_pair" not in functions or "add_triplet" not in functions:
+        return False, "Both public functions must remain available."
+
     pair_helpers = {
         child.func.id for child in ast.walk(functions["add_pair"])
         if isinstance(child, ast.Call) and isinstance(child.func, ast.Name)
