@@ -328,7 +328,6 @@ class ClaudeCodeAdapter(LocalAgentAdapter):
         if allow_shell:
             # Shell access is only enabled when the task explicitly grants shell.execute.
             command.extend(["--allowedTools", "Bash"])
-        command.append("-")
         return command
 
     def parse_output(self, stdout, context):
@@ -376,7 +375,7 @@ class CodexCLIAdapter(LocalAgentAdapter):
         ]
         if model:
             command.extend(["--model", model])
-        command.append(prompt)
+        command.append("-")
         return command
 
     def parse_output(self, stdout, context):
