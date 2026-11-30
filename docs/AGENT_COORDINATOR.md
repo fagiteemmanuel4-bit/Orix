@@ -42,14 +42,14 @@ This checks whether each supported executable is available on `PATH` and reports
 From the root of the Git repository you want the agent to work on:
 
 ```bash
-orix run --agent codex --allow-write --allow-shell "Inspect the project and fix the failing tests"
+orix agents run --agent codex --allow-write --allow-shell "Inspect the project and fix the failing tests"
 ```
 
 Other providers:
 
 ```bash
-orix run --agent claude --allow-write --allow-shell "Implement the requested feature"
-orix run --agent gemini --allow-write --allow-shell "Review and improve the error handling"
+orix agents run --agent claude --allow-write --allow-shell "Implement the requested feature"
+orix agents run --agent gemini --allow-write --allow-shell "Review and improve the error handling"
 ```
 
 The two approval flags are deliberate:
