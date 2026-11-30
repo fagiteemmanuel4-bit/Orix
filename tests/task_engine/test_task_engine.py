@@ -47,6 +47,7 @@ def test_startup_marks_orphaned_running_task_interrupted(tmp_path):
     claimed = engine._claim(task.id)
     assert claimed.status == "running"
     restarted = make_engine(tmp_path)
+    restarted._recover_orphaned_runs(force=True)  # Simulate the previous worker process exiting.
     interrupted = restarted.get(task.id)
     assert interrupted.status == "interrupted"
     assert interrupted.finished_at is None
@@ -151,6 +152,7 @@ def test_resume_requires_interrupted_state_and_available_attempt(tmp_path):
     task = engine.submit("test-agent", "work", max_attempts=1)
     engine._claim(task.id)
     engine2 = make_engine(tmp_path)
+    engine2._recover_orphaned_runs(force=True)
     with pytest.raises(TaskError):
         # Recovery has one attempt consumed; max_attempts=1 prohibits another attempt.
         engine2.resume(task.id)
