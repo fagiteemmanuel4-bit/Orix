@@ -14,7 +14,7 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Type
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
 
 from orix.core.task_engine import AgentRegistry, TaskContext, TaskEngine, TaskError
 
@@ -421,7 +421,7 @@ class AgentCoordinator:
             allow_write=allow_write,
             allow_shell=allow_shell,
             timeout_seconds=timeout_seconds,
-            max_attempts=1,
+            max_attempts=3,
         )
         return self.engine.run_task(task.id)
 
