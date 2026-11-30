@@ -1,4 +1,4 @@
-# Changelog
+# Changelog\n\n## Unreleased\n- Added built-in Django, FastAPI, React, Next.js, and Flutter scaffolding with database and Docker options.\n- Added validation and overwrite protection to generated project creation.\n\n# Changelog
 
 All notable changes to Orix X will be documented in this file.
 
