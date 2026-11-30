@@ -422,6 +422,38 @@ class GeminiCLIAdapter(LocalAgentAdapter):
             command.extend(["--model", model])
         return command
 
+    def parse_output(self, stdout, context):
+        messages: List[str] = []
+        metadata: Dict[str, Any] = {"events": 0}
+        for line in stdout.splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(event, dict):
+                continue
+            metadata["events"] += 1
+            event_type = str(event.get("type") or "unknown")
+            context.emit("agent.stream_event", {"agent": self.name, "event_type": event_type[:80]})
+            if event_type == "result":
+                response = event.get("response")
+                if isinstance(response, str) and response.strip():
+                    messages.append(response.strip())
+                stats = event.get("stats")
+                if isinstance(stats, dict):
+                    metadata["stats"] = stats
+                if event.get("session_id"):
+                    metadata["session_id"] = str(event["session_id"])
+            elif event_type == "message":
+                message = event.get("message")
+                if isinstance(message, dict) and message.get("role") == "assistant":
+                    content = message.get("content")
+                    if isinstance(content, str) and content.strip():
+                        messages.append(content.strip())
+        if not messages and stdout.strip():
+            return stdout.strip(), metadata
+        return "\\n".join(messages), metadata
+
 
 class AgentCoordinator:
     """Discovers installed local agents and exposes one shared registry."""
