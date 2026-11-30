@@ -745,7 +745,7 @@ def task_agents():
     names = engine.registry.names()
     if not names:
         console.print("[yellow]No agent adapters installed.[/yellow]")
-        console.print("Install a Python package exposing the 'orix.agents' entry-point group.")
+        console.print("Install a supported local agent CLI (Codex, Claude Code, or Gemini CLI), or an external orix.agents adapter package.")
         return
     table = Table(title="Registered Orix Agents")
     table.add_column("Adapter", style="cyan")
