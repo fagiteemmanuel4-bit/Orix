@@ -533,7 +533,7 @@ def run_eval(json_output, output):
     from orix.core.eval import OrixEvaluationSuite
 
     suite = OrixEvaluationSuite()
-    console.print("\\n[bold green]Orix Agent Evaluation[/bold green]\\n")
+    console.print("\n[bold green]Orix Agent Evaluation[/bold green]\n")
     console.print("[dim]Each task is checked independently; agent claims are not accepted as proof.[/dim]")
     try:
         with console.status("[bold cyan]Running benchmark tasks in temporary workspaces..."):
@@ -557,7 +557,7 @@ def run_eval(json_output, output):
     }
     serialized = json.dumps(payload, indent=2, ensure_ascii=False)
     if output:
-        Path(output).write_text(serialized + "\\n", encoding="utf-8")
+        with open(output, "w", encoding="utf-8") as report_file: report_file.write(serialized + "\n")
         console.print(f"[green]JSON scorecard written to {output}[/green]")
 
     if json_output:
@@ -582,9 +582,9 @@ def run_eval(json_output, output):
             )
         console.print(table)
         console.print(
-            f"\\n[bold]Score: {passed}/{len(results)} passed "
+            f"\n[bold]Score: {passed}/{len(results)} passed "
             f"({payload['summary']['pass_rate']}%)[/bold]  "
-            f"[red]{failed} failed[/red]  [yellow]{errors} errors[/yellow]\\n"
+            f"[red]{failed} failed[/red]  [yellow]{errors} errors[/yellow]\n"
         )
 
     if failed or errors or len(results) != len(suite.tasks()):
