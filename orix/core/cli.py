@@ -763,7 +763,7 @@ def agents_list():
     console.print("Install and sign in to an agent using its own official CLI.")
 
 
-@cli.command(name="run")
+@agents_group.command(name="run")
 @click.option("--agent", "agent_name", required=True, help="Installed agent: codex, claude, or gemini.")
 @click.option("--allow-write", is_flag=True, help="Allow the agent to modify files in this workspace.")
 @click.option("--allow-shell", is_flag=True, help="Allow the agent to execute shell commands.")
