@@ -68,6 +68,7 @@ class LocalAgentAdapter:
     executable = ""
     version_args: Sequence[str] = ("--version",)
     supports_shell = False
+    requires_shell_for_write = False
 
     def __init__(self, *, timeout_seconds: int = 1800) -> None:
         self.timeout_seconds = timeout_seconds
@@ -171,6 +172,8 @@ class LocalAgentAdapter:
         allow_shell = bool(task_input.get("allow_shell", False))
         if allow_edits:
             context.require("workspace.write")
+            if self.requires_shell_for_write and not allow_shell:
+                raise AgentIntegrationError("This agent's writable sandbox also permits shell commands. Add --allow-shell to grant that capability explicitly, or run without --edit.")
         if allow_shell:
             context.require("shell.execute")
             if not allow_edits:
@@ -320,6 +323,8 @@ class ClaudeCodeAdapter(LocalAgentAdapter):
             event_type = str(event.get("type") or "unknown")
             context.emit("agent.stream_event", {"agent": self.name, "event_type": event_type[:80]})
             if event_type == "result":
+                if event.get("is_error"):
+                    raise AgentIntegrationError("Claude Code reported an execution error.")
                 result = event.get("result")
                 if isinstance(result, str) and result.strip():
                     messages.append(result.strip())
@@ -335,6 +340,7 @@ class ClaudeCodeAdapter(LocalAgentAdapter):
 
 class CodexCLIAdapter(LocalAgentAdapter):
     name = "codex"
+    requires_shell_for_write = True
     display_name = "OpenAI Codex CLI"
     executable = "codex"
     supports_shell = True
