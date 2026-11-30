@@ -43,7 +43,9 @@ _SECRET_PATTERNS = (
 def _redact(value: str) -> str:
     result = value
     for pattern in _SECRET_PATTERNS:
-        result = pattern.sub(r"\1=[REDACTED]" if "authorization" not in pattern.pattern.lower() else "Authorization=[REDACTED]", result)
+        def mask(match):
+            return f"{match.group(1)}=[REDACTED]" if match.lastindex else "Bearer [REDACTED]"
+        result = pattern.sub(mask, result)
     return result
 
 
