@@ -69,6 +69,7 @@ class LocalAgentAdapter:
     version_args: Sequence[str] = ("--version",)
     supports_shell = False
     requires_shell_for_write = False
+    auth_probe_args: Sequence[str] = ()
 
     def __init__(self, *, timeout_seconds: int = 1800) -> None:
         self.timeout_seconds = timeout_seconds
@@ -90,10 +91,25 @@ class LocalAgentAdapter:
             version = (result.stdout or result.stderr).strip().splitlines()[0][:160] if (result.stdout or result.stderr).strip() else None
         except (OSError, subprocess.SubprocessError):
             pass
+        authentication = "not_checked"
+        if self.auth_probe_args:
+            try:
+                auth_result = subprocess.run(
+                    [binary, *self.auth_probe_args],
+                    capture_output=True, text=True, timeout=10, check=False,
+                    stdin=subprocess.DEVNULL,
+                )
+                authentication = "authenticated" if auth_result.returncode == 0 else "not_authenticated"
+            except (OSError, subprocess.SubprocessError):
+                authentication = "not_checked"
+        detail = "Installed. Authentication is handled by the agent's own CLI."
+        if authentication == "not_authenticated":
+            detail = "Installed but not signed in. Use the agent's normal login command."
+        elif authentication == "authenticated":
+            detail = "Installed and the CLI reports an active login."
         return AgentStatus(
             self.name, self.display_name, True, binary, version,
-            authentication="not_checked",
-            detail="Installed. Authentication is handled by the agent's own CLI.",
+            authentication=authentication, detail=detail,
         )
 
     def build_command(
@@ -282,6 +298,7 @@ class LocalAgentAdapter:
 
 class ClaudeCodeAdapter(LocalAgentAdapter):
     name = "claude-code"
+    auth_probe_args = ("auth", "status")
     display_name = "Claude Code"
     executable = "claude"
     supports_shell = True
@@ -340,6 +357,7 @@ class ClaudeCodeAdapter(LocalAgentAdapter):
 
 class CodexCLIAdapter(LocalAgentAdapter):
     name = "codex"
+    auth_probe_args = ("login", "status")
     requires_shell_for_write = True
     display_name = "OpenAI Codex CLI"
     executable = "codex"
@@ -419,19 +437,29 @@ class AgentCoordinator:
 
     def choose(self, preferred: str = "auto") -> str:
         available = self.available()
+        statuses = {status.name: status for status in self.statuses}
         if preferred == "auto":
             if not available:
                 raise AgentNotInstalled(
                     "No supported coding-agent CLI was found. Install Claude Code, Codex CLI, or Gemini CLI and sign in using that tool's normal login."
                 )
-            # Deterministic default order; users can always select a specific adapter.
             for name in ("codex", "claude-code", "gemini-cli"):
-                if name in available:
+                if name in available and statuses[name].authentication == "authenticated":
                     return name
-            return available[0]
+            # Gemini currently has no stable non-interactive auth-status command.
+            for name in ("codex", "claude-code", "gemini-cli"):
+                if name in available and statuses[name].authentication == "not_checked":
+                    return name
+            raise AgentNotAuthenticated(
+                "Supported agent CLIs are installed, but none reports an active login. Sign in using the chosen agent's normal CLI login, then retry."
+            )
         if preferred not in available:
             raise AgentNotInstalled(
                 f"'{preferred}' is not available. Run 'orix agents doctor' to inspect local agent installations."
+            )
+        if statuses[preferred].authentication == "not_authenticated":
+            raise AgentNotAuthenticated(
+                f"{statuses[preferred].display_name} is installed but not signed in. Run its normal login command, then retry."
             )
         return preferred
 
