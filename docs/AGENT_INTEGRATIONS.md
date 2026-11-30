@@ -25,7 +25,7 @@ orix agents list
 orix agents doctor
 ```
 
-The doctor checks whether each executable is on `PATH` and reads its version. Authentication is intentionally reported as `not checked`; Orix does not inspect or print the agent's credential files. If a local CLI is not signed in, its own error is returned as a failed task.
+The doctor checks whether each executable is on `PATH` and reads its version. Claude Code and Codex are checked using their own non-secret login-status commands. Gemini authentication is reported as `not checked` because this integration does not rely on an undocumented auth probe. Orix never reads or prints credential files. If a local CLI is not signed in, its own error is returned as a failed task.
 
 ## Run work through one interface
 
@@ -73,3 +73,11 @@ Third-party adapters can still be registered with the existing `orix.agents` Pyt
 - Agent CLI versions and authentication flows change independently of Orix. A failed or incompatible CLI invocation is recorded as a failed task, not a successful result.
 - The adapter currently captures the CLI's completed output before normalizing its event stream; it does not yet provide live token-by-token terminal streaming.
 - A successful agent process means only that the agent CLI exited successfully. It is not independent proof that generated code is correct. Orix Eval and the independent verification milestone remain responsible for that verdict.
+
+
+## Official CLI references
+
+- Claude Code CLI reference: https://code.claude.com/docs/en/cli-reference
+- Codex CLI non-interactive mode: https://developers.openai.com/codex/cli
+- Gemini CLI headless mode: https://geminicli.com/docs/cli/headless/
+- Gemini CLI authentication: https://geminicli.com/docs/get-started/authentication/
