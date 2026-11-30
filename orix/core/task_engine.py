@@ -362,47 +362,61 @@ class TaskEngine:
         ) for row in rows]
 
     def resume(self, task_id: str) -> Task:
-        task = self.get(task_id)
-        if task.status != "interrupted":
-            raise InvalidTaskTransition("Only interrupted tasks can be resumed.")
-        if task.attempt >= task.max_attempts:
-            raise TaskError("Task has exhausted its configured maximum attempts.")
         now = _utcnow()
         with closing(self._connect()) as db:
-            changed = db.execute(
-                """UPDATE tasks SET status='queued', error=NULL, cancel_requested=0,
-                   updated_at=?, finished_at=NULL WHERE id=? AND status='interrupted'""",
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT status,attempt,max_attempts FROM tasks WHERE id=?", (task_id,)).fetchone()
+            if row is None:
+                raise TaskNotFound(f"Task '{task_id}' was not found.")
+            if row["status"] != "interrupted":
+                raise InvalidTaskTransition("Only interrupted tasks can be resumed.")
+            if row["attempt"] >= row["max_attempts"]:
+                raise TaskError("Task has exhausted its configured maximum attempts.")
+            db.execute(
+                """UPDATE tasks SET status='queued',error=NULL,cancel_requested=0,
+                   updated_at=?,finished_at=NULL WHERE id=? AND status='interrupted'""",
                 (now, task_id),
-            ).rowcount
-            if not changed:
-                raise InvalidTaskTransition("Task state changed before resume could be applied.")
+            )
             db.execute(
                 "INSERT INTO task_events(task_id,event_type,timestamp,payload_json) VALUES(?,?,?,?)",
-                (task_id, "task.resumed", now, _json({"next_attempt": task.attempt + 1})),
+                (task_id, "task.resumed", now, _json({"next_attempt": row["attempt"] + 1})),
             )
+            db.commit()
         return self.get(task_id)
 
     def cancel(self, task_id: str) -> Task:
-        task = self.get(task_id)
         now = _utcnow()
-        if task.status == "queued":
-            self._transition(task_id, "cancelled", event_type="task.cancelled",
-                             payload={"reason": "cancelled_before_start"})
-        elif task.status == "running":
-            with closing(self._connect()) as db:
+        with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT status FROM tasks WHERE id=?", (task_id,)).fetchone()
+            if row is None:
+                raise TaskNotFound(f"Task '{task_id}' was not found.")
+            status = row["status"]
+            if status == "queued":
+                target, event_type, payload = "cancelled", "task.cancelled", {"reason": "cancelled_before_start"}
                 db.execute(
-                    "UPDATE tasks SET cancel_requested=1,updated_at=? WHERE id=?",
+                    "UPDATE tasks SET status='cancelled',updated_at=?,finished_at=?,worker_pid=NULL WHERE id=? AND status='queued'",
+                    (now, now, task_id),
+                )
+            elif status == "running":
+                target, event_type, payload = "running", "task.cancel_requested", {}
+                db.execute(
+                    "UPDATE tasks SET cancel_requested=1,updated_at=? WHERE id=? AND status='running'",
                     (now, task_id),
                 )
+            elif status == "interrupted":
+                target, event_type, payload = "cancelled", "task.cancelled", {"reason": "cancelled_while_interrupted"}
                 db.execute(
-                    "INSERT INTO task_events(task_id,event_type,timestamp,payload_json) VALUES(?,?,?,?)",
-                    (task_id, "task.cancel_requested", now, _json({})),
+                    "UPDATE tasks SET status='cancelled',updated_at=?,finished_at=?,worker_pid=NULL WHERE id=? AND status='interrupted'",
+                    (now, now, task_id),
                 )
-        elif task.status == "interrupted":
-            self._transition(task_id, "cancelled", event_type="task.cancelled",
-                             payload={"reason": "cancelled_while_interrupted"})
-        else:
-            raise InvalidTaskTransition(f"Cannot cancel a task in state '{task.status}'.")
+            else:
+                raise InvalidTaskTransition(f"Cannot cancel a task in state '{status}'.")
+            db.execute(
+                "INSERT INTO task_events(task_id,event_type,timestamp,payload_json) VALUES(?,?,?,?)",
+                (task_id, event_type, now, _json(payload)),
+            )
+            db.commit()
         return self.get(task_id)
 
     def run_task(self, task_id: str) -> Task:
@@ -488,17 +502,25 @@ class TaskEngine:
         self, task_id: str, target: str, *, event_type: Optional[str] = None,
         payload: Optional[Mapping[str, Any]] = None,
     ) -> None:
-        task = self.get(task_id)
-        if target not in _ALLOWED_TRANSITIONS.get(task.status, set()):
-            raise InvalidTaskTransition(f"Cannot transition task from '{task.status}' to '{target}'.")
         now = _utcnow()
         with closing(self._connect()) as db:
-            db.execute("UPDATE tasks SET status=?,updated_at=?,finished_at=? WHERE id=?",
-                       (target, now, now if target in TERMINAL_STATES else None, task_id))
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT status FROM tasks WHERE id=?", (task_id,)).fetchone()
+            if row is None:
+                raise TaskNotFound(f"Task '{task_id}' was not found.")
+            current = row["status"]
+            if target not in _ALLOWED_TRANSITIONS.get(current, set()):
+                raise InvalidTaskTransition(f"Cannot transition task from '{current}' to '{target}'.")
+            db.execute(
+                "UPDATE tasks SET status=?,updated_at=?,finished_at=?,worker_pid=NULL WHERE id=? AND status=?",
+                (target, now, now if target in TERMINAL_STATES else None, task_id, current),
+            )
             db.execute(
                 "INSERT INTO task_events(task_id,event_type,timestamp,payload_json) VALUES(?,?,?,?)",
                 (task_id, event_type or f"task.{target}", now, _json(dict(payload or {}))),
             )
+            db.commit()
+
 
     def _finish(
         self, task_id: str, status: str, *, output_json: Optional[str] = None,
@@ -506,16 +528,19 @@ class TaskEngine:
     ) -> None:
         if status not in {"completed", "failed", "cancelled"}:
             raise ValueError("Invalid final task status.")
-        task = self.get(task_id)
-        if status not in _ALLOWED_TRANSITIONS.get(task.status, set()):
-            raise InvalidTaskTransition(f"Cannot finish task from '{task.status}' as '{status}'.")
         now = _utcnow()
         with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT status FROM tasks WHERE id=?", (task_id,)).fetchone()
+            if row is None:
+                raise TaskNotFound(f"Task '{task_id}' was not found.")
+            current = row["status"]
+            if status not in _ALLOWED_TRANSITIONS.get(current, set()):
+                raise InvalidTaskTransition(f"Cannot finish task from '{current}' as '{status}'.")
             db.execute(
                 """UPDATE tasks SET status=?,output_json=?,error=?,updated_at=?,finished_at=?,
-                   worker_pid=NULL WHERE id=?""",
-                (status, output_json, error, now, now, task_id),
+                   worker_pid=NULL WHERE id=? AND status=?""",
+                (status, output_json, error, now, now, task_id, current),
             )
             db.execute(
                 "INSERT INTO task_events(task_id,event_type,timestamp,payload_json) VALUES(?,?,?,?)",
@@ -523,27 +548,37 @@ class TaskEngine:
             )
             db.commit()
 
+
     def _interrupt(self, task_id: str, reason: str) -> None:
-        task = self.get(task_id)
-        if "interrupted" not in _ALLOWED_TRANSITIONS.get(task.status, set()):
-            raise InvalidTaskTransition(f"Cannot interrupt task from '{task.status}'.")
         now = _utcnow()
         with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT status FROM tasks WHERE id=?", (task_id,)).fetchone()
+            if row is None:
+                raise TaskNotFound(f"Task '{task_id}' was not found.")
+            current = row["status"]
+            if "interrupted" not in _ALLOWED_TRANSITIONS.get(current, set()):
+                raise InvalidTaskTransition(f"Cannot interrupt task from '{current}'.")
             db.execute(
-                "UPDATE tasks SET status='interrupted',error=?,updated_at=?,worker_pid=NULL WHERE id=?",
-                (reason, now, task_id),
+                "UPDATE tasks SET status='interrupted',error=?,updated_at=?,worker_pid=NULL WHERE id=? AND status=?",
+                (reason, now, task_id, current),
             )
             db.execute(
                 "INSERT INTO task_events(task_id,event_type,timestamp,payload_json) VALUES(?,?,?,?)",
                 (task_id, "task.interrupted", now, _json({"reason": reason})),
             )
+            db.commit()
+
 
     def _save_checkpoint(self, task_id: str, value: Any, label: str) -> None:
-        task = self.get(task_id)
-        if task.status != "running":
-            raise InvalidTaskTransition("Checkpoints can only be saved while a task is running.")
         now = _utcnow()
         with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT status FROM tasks WHERE id=?", (task_id,)).fetchone()
+            if row is None:
+                raise TaskNotFound(f"Task '{task_id}' was not found.")
+            if row["status"] != "running":
+                raise InvalidTaskTransition("Checkpoints can only be saved while a task is running.")
             db.execute(
                 "UPDATE tasks SET checkpoint_json=?,updated_at=? WHERE id=? AND status='running'",
                 (_json(value), now, task_id),
@@ -552,6 +587,8 @@ class TaskEngine:
                 "INSERT INTO task_events(task_id,event_type,timestamp,payload_json) VALUES(?,?,?,?)",
                 (task_id, "task.checkpoint", now, _json({"label": label})),
             )
+            db.commit()
+
 
     def _event(self, task_id: str, event_type: str, payload: Mapping[str, Any]) -> None:
         if not event_type or not isinstance(event_type, str):
