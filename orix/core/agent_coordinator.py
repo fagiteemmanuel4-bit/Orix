@@ -189,8 +189,6 @@ class LocalAgentAdapter:
             raise AgentIntegrationError("allow_edits and allow_shell must be JSON booleans.")
         if allow_edits:
             context.require("workspace.write")
-            if self.requires_shell_for_write and not allow_shell:
-                raise AgentIntegrationError("This agent's writable sandbox also permits shell commands. Add --allow-shell to grant that capability explicitly, or run without --edit.")
         if allow_shell:
             context.require("shell.execute")
             if not allow_edits:
@@ -364,7 +362,6 @@ class ClaudeCodeAdapter(LocalAgentAdapter):
 class CodexCLIAdapter(LocalAgentAdapter):
     name = "codex"
     auth_probe_args = ("login", "status")
-    requires_shell_for_write = True
     display_name = "OpenAI Codex CLI"
     executable = "codex"
     supports_shell = True
@@ -377,6 +374,8 @@ class CodexCLIAdapter(LocalAgentAdapter):
         ]
         if model:
             command.extend(["--model", model])
+        if not allow_shell:
+            command.extend(["--disable", "shell_tool"])
         command.append("-")
         return command
 
