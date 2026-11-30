@@ -1,5 +1,6 @@
 import os
 import json
+import time
 import subprocess
 import sys
 import click
@@ -929,7 +930,17 @@ def run_agent(prompt, agent_name, allow_edits, allow_shell, model, timeout_secon
             permissions.append("shell.execute")
         engine = _task_engine()
         queued = engine.submit(selected, {"prompt": prompt, "allow_edits": allow_edits, "allow_shell": allow_shell, "model": model, "timeout_seconds": timeout_seconds}, permissions=permissions, max_attempts=1, concurrency_key=str(engine.workspace))
-        result = engine.run_task(queued.id)
+        wait_deadline = time.monotonic() + timeout_seconds
+        while True:
+            result = engine.get(queued.id)
+            if result.status == "queued":
+                engine.run_task(queued.id)
+                result = engine.get(queued.id)
+            if result.status in {"completed", "failed", "cancelled", "interrupted"}:
+                break
+            if time.monotonic() >= wait_deadline:
+                raise click.ClickException(f"Task is still {result.status}; inspect it with 'orix task show {queued.id}'.")
+            time.sleep(0.25)
     except click.ClickException:
         raise
     except Exception as exc:
