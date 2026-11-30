@@ -7,11 +7,13 @@ remains a separate responsibility.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import threading
 import time
 import uuid
-from concurrent.futures import Future, ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -66,6 +68,7 @@ class Task:
     finished_at: Optional[str] = None
     concurrency_key: Optional[str] = None
     cancel_requested: bool = False
+    worker_pid: Optional[int] = None
 
 
 @dataclass(frozen=True)
@@ -210,7 +213,7 @@ class TaskEngine:
         return connection
 
     def _initialize(self) -> None:
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("PRAGMA journal_mode = WAL")
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS tasks (
@@ -229,7 +232,8 @@ class TaskEngine:
                     started_at TEXT,
                     finished_at TEXT,
                     concurrency_key TEXT,
-                    cancel_requested INTEGER NOT NULL DEFAULT 0
+                    cancel_requested INTEGER NOT NULL DEFAULT 0,
+                    worker_pid INTEGER
                 );
                 CREATE INDEX IF NOT EXISTS idx_tasks_status_created
                     ON tasks(status, created_at);
@@ -244,11 +248,25 @@ class TaskEngine:
                 );
                 CREATE INDEX IF NOT EXISTS idx_events_task_id ON task_events(task_id, id);
             """)
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(tasks)").fetchall()}
+            if "worker_pid" not in columns:
+                db.execute("ALTER TABLE tasks ADD COLUMN worker_pid INTEGER")
 
-    def _recover_orphaned_runs(self) -> None:
-        with self._connect() as db:
-            rows = db.execute("SELECT id FROM tasks WHERE status='running'").fetchall()
+    def _recover_orphaned_runs(self, *, force: bool = False) -> None:
+        with closing(self._connect()) as db:
+            rows = db.execute("SELECT id,worker_pid FROM tasks WHERE status='running'").fetchall()
             for row in rows:
+                pid = row["worker_pid"]
+                if not force and pid:
+                    try:
+                        os.kill(int(pid), 0)
+                        continue
+                    except ProcessLookupError:
+                        pass
+                    except PermissionError:
+                        continue
+                    except OSError:
+                        pass
                 now = _utcnow()
                 db.execute(
                     "UPDATE tasks SET status='interrupted', error=?, updated_at=? WHERE id=?",
@@ -280,7 +298,7 @@ class TaskEngine:
         self.registry.get(agent)
         identifier = task_id or str(uuid.uuid4())
         now = _utcnow()
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             try:
                 db.execute(
                     """INSERT INTO tasks
@@ -298,7 +316,7 @@ class TaskEngine:
         return self.get(identifier)
 
     def get(self, task_id: str) -> Task:
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             row = db.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
         if row is None:
             raise TaskNotFound(f"Task '{task_id}' was not found.")
@@ -309,7 +327,7 @@ class TaskEngine:
             raise ValueError("limit must be at least 1.")
         if status is not None and status not in TASK_STATES:
             raise ValueError(f"Unknown task status '{status}'.")
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             if status:
                 rows = db.execute(
                     "SELECT * FROM tasks WHERE status=? ORDER BY created_at DESC LIMIT ?",
@@ -323,7 +341,7 @@ class TaskEngine:
 
     def events(self, task_id: str, *, after_id: int = 0) -> List[ExecutionEvent]:
         self.get(task_id)  # validate task exists
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             rows = db.execute(
                 "SELECT * FROM task_events WHERE task_id=? AND id>? ORDER BY id",
                 (task_id, after_id),
@@ -340,7 +358,7 @@ class TaskEngine:
         if task.attempt >= task.max_attempts:
             raise TaskError("Task has exhausted its configured maximum attempts.")
         now = _utcnow()
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             changed = db.execute(
                 """UPDATE tasks SET status='queued', error=NULL, cancel_requested=0,
                    updated_at=?, finished_at=NULL WHERE id=? AND status='interrupted'""",
@@ -361,7 +379,7 @@ class TaskEngine:
             self._transition(task_id, "cancelled", event_type="task.cancelled",
                              payload={"reason": "cancelled_before_start"})
         elif task.status == "running":
-            with self._connect() as db:
+            with closing(self._connect()) as db:
                 db.execute(
                     "UPDATE tasks SET cancel_requested=1,updated_at=? WHERE id=?",
                     (now, task_id),
@@ -393,7 +411,10 @@ class TaskEngine:
             self._finish(task.id, "completed", output_json=encoded)
         except _TaskCancelled as exc:
             self._finish(task.id, "cancelled", error=str(exc))
-        except BaseException as exc:
+        except KeyboardInterrupt:
+            self._interrupt(task.id, "Execution interrupted by keyboard interrupt.")
+            raise
+        except Exception as exc:
             self._finish(task.id, "failed", error=f"{type(exc).__name__}: {exc}")
         return self.get(task_id)
 
@@ -427,7 +448,7 @@ class TaskEngine:
 
     def _claim(self, task_id: str) -> Optional[Task]:
         now = _utcnow()
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
             if row is None:
@@ -445,8 +466,8 @@ class TaskEngine:
             attempt = row["attempt"] + 1
             db.execute(
                 """UPDATE tasks SET status='running',attempt=?,started_at=?,updated_at=?,
-                   finished_at=NULL,cancel_requested=0 WHERE id=? AND status='queued'""",
-                (attempt, now, now, task_id),
+                   finished_at=NULL,cancel_requested=0,worker_pid=? WHERE id=? AND status='queued'""",
+                (attempt, now, now, os.getpid(), task_id),
             )
             db.execute(
                 "INSERT INTO task_events(task_id,event_type,timestamp,payload_json) VALUES(?,?,?,?)",
@@ -463,7 +484,7 @@ class TaskEngine:
         if target not in _ALLOWED_TRANSITIONS.get(task.status, set()):
             raise InvalidTaskTransition(f"Cannot transition task from '{task.status}' to '{target}'.")
         now = _utcnow()
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("UPDATE tasks SET status=?,updated_at=?,finished_at=? WHERE id=?",
                        (target, now, now if target in TERMINAL_STATES else None, task_id))
             db.execute(
@@ -481,10 +502,10 @@ class TaskEngine:
         if status not in _ALLOWED_TRANSITIONS.get(task.status, set()):
             raise InvalidTaskTransition(f"Cannot finish task from '{task.status}' as '{status}'.")
         now = _utcnow()
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute(
-                """UPDATE tasks SET status=?,output_json=?,error=?,updated_at=?,finished_at=?
-                   WHERE id=?""",
+                """UPDATE tasks SET status=?,output_json=?,error=?,updated_at=?,finished_at=?,
+                   worker_pid=NULL WHERE id=?""",
                 (status, output_json, error, now, now, task_id),
             )
             db.execute(
@@ -492,12 +513,27 @@ class TaskEngine:
                 (task_id, f"task.{status}", now, _json({"error": error} if error else {"has_output": output_json is not None})),
             )
 
+    def _interrupt(self, task_id: str, reason: str) -> None:
+        task = self.get(task_id)
+        if "interrupted" not in _ALLOWED_TRANSITIONS.get(task.status, set()):
+            raise InvalidTaskTransition(f"Cannot interrupt task from '{task.status}'.")
+        now = _utcnow()
+        with closing(self._connect()) as db:
+            db.execute(
+                "UPDATE tasks SET status='interrupted',error=?,updated_at=?,worker_pid=NULL WHERE id=?",
+                (reason, now, task_id),
+            )
+            db.execute(
+                "INSERT INTO task_events(task_id,event_type,timestamp,payload_json) VALUES(?,?,?,?)",
+                (task_id, "task.interrupted", now, _json({"reason": reason})),
+            )
+
     def _save_checkpoint(self, task_id: str, value: Any, label: str) -> None:
         task = self.get(task_id)
         if task.status != "running":
             raise InvalidTaskTransition("Checkpoints can only be saved while a task is running.")
         now = _utcnow()
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute(
                 "UPDATE tasks SET checkpoint_json=?,updated_at=? WHERE id=? AND status='running'",
                 (_json(value), now, task_id),
@@ -511,14 +547,14 @@ class TaskEngine:
         if not event_type or not isinstance(event_type, str):
             raise ValueError("Event type must be a non-empty string.")
         self.get(task_id)
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute(
                 "INSERT INTO task_events(task_id,event_type,timestamp,payload_json) VALUES(?,?,?,?)",
                 (task_id, event_type, _utcnow(), _json(dict(payload))),
             )
 
     def cancel_requested(self, task_id: str) -> bool:
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             row = db.execute("SELECT cancel_requested FROM tasks WHERE id=?", (task_id,)).fetchone()
         if row is None:
             raise TaskNotFound(f"Task '{task_id}' was not found.")
@@ -535,4 +571,5 @@ class TaskEngine:
             updated_at=row["updated_at"], started_at=row["started_at"],
             finished_at=row["finished_at"], concurrency_key=row["concurrency_key"],
             cancel_requested=bool(row["cancel_requested"]),
+            worker_pid=row["worker_pid"],
         )
