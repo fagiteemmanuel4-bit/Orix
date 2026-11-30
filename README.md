@@ -104,8 +104,8 @@ orix ai models
 # Discover local coding agents and run a task through the coordinator
 orix agents list
 orix agents doctor
-orix run "Inspect this repository and identify high-risk defects"
-orix run "Implement the missing validation" --agent codex --edit --allow-shell
+orix agents run "Inspect this repository and identify high-risk defects"
+orix agents run "Implement the missing validation" --agent codex --edit --allow-shell
 
 # Queue and dispatch work through a registered agent adapter
 orix task agents
