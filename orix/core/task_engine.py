@@ -260,21 +260,52 @@ class TaskEngine:
             if "worker_pid" not in columns:
                 db.execute("ALTER TABLE tasks ADD COLUMN worker_pid INTEGER")
 
+    @staticmethod
+    def _process_is_alive(pid: int) -> bool:
+        """Check local worker liveness without sending a signal on Windows."""
+        if os.name == "nt":
+            # Windows os.kill(pid, 0) is not a harmless probe on all Python versions.
+            # Use process-query APIs and fail closed (assume alive) on uncertainty.
+            try:
+                import ctypes
+                from ctypes import wintypes
+
+                kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+                kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+                kernel32.OpenProcess.restype = wintypes.HANDLE
+                kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+                kernel32.GetExitCodeProcess.restype = wintypes.BOOL
+                kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+                kernel32.CloseHandle.restype = wintypes.BOOL
+                handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+                if not handle:
+                    return ctypes.get_last_error() == 5  # Access denied means the process may be alive.
+                try:
+                    exit_code = wintypes.DWORD()
+                    if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                        return True
+                    return exit_code.value == 259  # STILL_ACTIVE
+                finally:
+                    kernel32.CloseHandle(handle)
+            except Exception:
+                return True
+        try:
+            os.kill(pid, 0)
+            return True
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
+        except OSError:
+            return False
+
     def _recover_orphaned_runs(self, *, force: bool = False) -> None:
         with closing(self._connect()) as db:
             rows = db.execute("SELECT id,worker_pid FROM tasks WHERE status='running'").fetchall()
             for row in rows:
                 pid = row["worker_pid"]
-                if not force and pid:
-                    try:
-                        os.kill(int(pid), 0)
-                        continue
-                    except ProcessLookupError:
-                        pass
-                    except PermissionError:
-                        continue
-                    except OSError:
-                        pass
+                if not force and pid and self._process_is_alive(int(pid)):
+                    continue
                 now = _utcnow()
                 db.execute(
                     "UPDATE tasks SET status='interrupted', error=?, updated_at=?, worker_pid=NULL WHERE id=?",
