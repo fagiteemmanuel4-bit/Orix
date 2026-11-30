@@ -705,5 +705,163 @@ def setup_treesitter(bundle: str, langs: tuple):
     except Exception as e:
         console.print(f"[bold red]Failed to build tree-sitter bundle:[/bold red] {e}")
 
+
+# --- Persistent engineering control plane ---
+def _task_engine():
+    """Build the task engine and load installed Orix agent adapter entry points."""
+    from importlib import metadata
+    from orix.core.task_engine import AgentRegistry, TaskEngine
+
+    registry = AgentRegistry()
+    discovered = metadata.entry_points()
+    adapters = discovered.select(group="orix.agents") if hasattr(discovered, "select") else discovered.get("orix.agents", [])
+    for entry in adapters:
+        loaded = entry.load()
+        adapter = loaded() if isinstance(loaded, type) else loaded
+        registry.register(adapter)
+    try:
+        concurrency = int(os.getenv("ORIX_TASK_CONCURRENCY", "2"))
+    except ValueError as exc:
+        raise click.ClickException("ORIX_TASK_CONCURRENCY must be a positive integer.") from exc
+    if concurrency < 1:
+        raise click.ClickException("ORIX_TASK_CONCURRENCY must be a positive integer.")
+    return TaskEngine(os.getcwd(), registry=registry, max_concurrency=concurrency)
+
+
+@cli.group(name="task")
+def task_group():
+    """Queue, execute, inspect, resume, and govern engineering tasks."""
+    pass
+
+
+@task_group.command(name="agents")
+def task_agents():
+    """List installed agent adapters available to the control plane."""
+    engine = _task_engine()
+    names = engine.registry.names()
+    if not names:
+        console.print("[yellow]No agent adapters installed.[/yellow]")
+        console.print("Install a Python package exposing the 'orix.agents' entry-point group.")
+        return
+    table = Table(title="Registered Orix Agents")
+    table.add_column("Adapter", style="cyan")
+    for name in names:
+        table.add_row(name)
+    console.print(table)
+
+
+@task_group.command(name="submit")
+@click.argument("agent_name")
+@click.option("--input", "input_json", required=True, help="Task input as JSON.")
+@click.option("--permission", "permissions", multiple=True, help="Explicit permission grant; repeat as needed.")
+@click.option("--max-attempts", type=click.IntRange(min=1), default=3, show_default=True)
+@click.option("--concurrency-key", default=None, help="Serialize tasks sharing this key (for example, a workspace).")
+def task_submit(agent_name, input_json, permissions, max_attempts, concurrency_key):
+    """Create a persistent queued task for a registered agent adapter."""
+    try:
+        payload = json.loads(input_json)
+    except json.JSONDecodeError as exc:
+        raise click.BadParameter(f"Invalid JSON input: {exc.msg}") from exc
+    engine = _task_engine()
+    try:
+        created = engine.submit(
+            agent_name, payload, permissions=permissions,
+            max_attempts=max_attempts, concurrency_key=concurrency_key,
+        )
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+    console.print(f"[green]Queued task:[/green] {created.id}")
+    console.print(f"Agent: {created.agent}  |  Status: {created.status}")
+
+
+@task_group.command(name="dispatch")
+@click.option("--limit", type=click.IntRange(min=1), default=None)
+def task_dispatch(limit):
+    """Execute queued tasks using the configured bounded worker pool."""
+    engine = _task_engine()
+    if not engine.registry.names():
+        raise click.ClickException("No agent adapters are installed. See 'orix task agents'.")
+    results = engine.run_queued(limit=limit)
+    if not results:
+        console.print("[yellow]No queued tasks were dispatched.[/yellow]")
+        return
+    table = Table(title="Task Dispatch Results")
+    table.add_column("Task ID")
+    table.add_column("Agent")
+    table.add_column("Status")
+    table.add_column("Attempt", justify="right")
+    for item in results:
+        table.add_row(item.id, item.agent, item.status, str(item.attempt))
+    console.print(table)
+
+
+@task_group.command(name="list")
+@click.option("--status", type=click.Choice(["queued", "running", "completed", "failed", "cancelled", "interrupted"]))
+@click.option("--limit", type=click.IntRange(min=1), default=50, show_default=True)
+def task_list(status, limit):
+    """List persisted tasks and their current lifecycle states."""
+    engine = _task_engine()
+    table = Table(title="Orix Task Queue")
+    table.add_column("Task ID")
+    table.add_column("Agent")
+    table.add_column("Status")
+    table.add_column("Attempt", justify="right")
+    table.add_column("Created")
+    for item in engine.list_tasks(status=status, limit=limit):
+        table.add_row(item.id, item.agent, item.status, f"{item.attempt}/{item.max_attempts}", item.created_at)
+    console.print(table)
+
+
+@task_group.command(name="show")
+@click.argument("task_id")
+def task_show(task_id):
+    """Show task input, output, checkpoint, and execution metadata."""
+    from dataclasses import asdict
+    try:
+        item = _task_engine().get(task_id)
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+    console.print_json(data=asdict(item))
+
+
+@task_group.command(name="events")
+@click.argument("task_id")
+@click.option("--after", "after_id", type=click.IntRange(min=0), default=0)
+def task_events(task_id, after_id):
+    """Display structured execution events for a task."""
+    engine = _task_engine()
+    try:
+        items = engine.events(task_id, after_id=after_id)
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+    for event in items:
+        console.print_json(data={
+            "id": event.id, "task_id": event.task_id, "type": event.event_type,
+            "timestamp": event.timestamp, "payload": dict(event.payload),
+        })
+
+
+@task_group.command(name="resume")
+@click.argument("task_id")
+def task_resume(task_id):
+    """Re-queue an interrupted task for an explicit, checkpoint-aware resume."""
+    try:
+        item = _task_engine().resume(task_id)
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+    console.print(f"[green]Task re-queued for resume:[/green] {item.id}")
+
+
+@task_group.command(name="cancel")
+@click.argument("task_id")
+def task_cancel(task_id):
+    """Cancel a queued task or request cooperative cancellation of a running task."""
+    try:
+        item = _task_engine().cancel(task_id)
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+    console.print(f"Task {item.id}: {item.status}")
+
+
 if __name__ == "__main__":
     cli()
