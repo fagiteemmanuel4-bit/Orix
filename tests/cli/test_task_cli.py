@@ -3,11 +3,14 @@ from click.testing import CliRunner
 from orix.core.cli import cli
 
 
-def test_task_cli_lists_empty_agent_registry(tmp_path, monkeypatch):
+def test_task_cli_lists_builtin_agent_registry(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     result = CliRunner().invoke(cli, ["task", "agents"])
     assert result.exit_code == 0
-    assert "No agent adapters installed" in result.output
+    assert "Registered Orix Agents" in result.output
+    assert "codex" in result.output
+    assert "claude" in result.output
+    assert "gemini" in result.output
 
 
 def test_task_cli_lists_empty_queue(tmp_path, monkeypatch):
