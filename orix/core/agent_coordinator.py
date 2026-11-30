@@ -1,7 +1,7 @@
 """Local coding-agent integrations for the Orix task control plane.
 
 Adapters invoke installed agent CLIs and reuse their existing local login state.
-Orix never requests, stores, or forwards model-provider API keys.
+Orix never requests, stores, or manages model-provider API keys.
 """
 from __future__ import annotations
 
