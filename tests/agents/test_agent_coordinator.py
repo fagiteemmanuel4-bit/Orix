@@ -64,13 +64,21 @@ def test_codex_command_uses_local_auth_and_restricted_workspace_sandbox(tmp_path
     assert not any("API_KEY" in item for item in command)
 
 
-def test_codex_write_mode_requires_explicit_shell_grant(tmp_path):
-    adapter = CodexCLIAdapter()
-    with pytest.raises(AgentIntegrationError, match="shell commands"):
-        adapter.execute(
-            FakeContext(tmp_path, ["agent.execute", "workspace.read", "workspace.write"]),
-            {"prompt": "edit a file", "allow_edits": True},
-        )
+def test_codex_write_mode_keeps_shell_tool_disabled_without_grant(tmp_path):
+    command = CodexCLIAdapter().build_command(
+        "/usr/bin/codex", "edit a file", tmp_path,
+        allow_edits=True, allow_shell=False, model=None,
+    )
+    assert command[command.index("--sandbox") + 1] == "workspace-write"
+    assert command[command.index("--disable") + 1] == "shell_tool"
+
+
+def test_codex_shell_tool_is_enabled_only_with_explicit_grant(tmp_path):
+    command = CodexCLIAdapter().build_command(
+        "/usr/bin/codex", "run tests", tmp_path,
+        allow_edits=True, allow_shell=True, model=None,
+    )
+    assert "--disable" not in command
 
 
 def test_claude_command_uses_plan_mode_by_default(tmp_path):
