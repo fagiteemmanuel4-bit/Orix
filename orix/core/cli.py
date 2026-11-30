@@ -23,7 +23,7 @@ PLUGINS_DIR = os.path.join(BASE_DIR, "plugins")
 @click.version_option(version="3.1.0", prog_name="orix")
 @click.pass_context
 def cli(ctx, config):
-    """Orix X: Universal Dev CLI — think git/npm/gh for app scaffolding."""
+    """Orix: a modular developer environment and engineering CLI."""
     if config:
         from orix.core.config_tui import run_config_tui
 
