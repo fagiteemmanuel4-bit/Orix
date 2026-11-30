@@ -30,7 +30,7 @@ The doctor checks whether each executable is on `PATH` and reads its version. Cl
 ## Run work through one interface
 
 ```bash
-# Automatic selection: Codex, then Claude Code, then Gemini CLI
+# Automatic selection prefers authenticated agents: Codex, Claude Code, then Gemini CLI
 orix agents run "Inspect this repository and identify the highest-risk defects"
 
 # Explicit agent
