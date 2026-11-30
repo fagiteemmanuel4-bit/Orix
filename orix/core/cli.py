@@ -10,6 +10,7 @@ from orix.core.agent import AgentSession
 from orix.core.diagnostics import EnvironmentDiagnostics
 from orix.core.orchestrator import Orchestrator
 from orix.core.plugin_manager import PluginManager
+from orix.core.scaffolding import SUPPORTED_DATABASES, SUPPORTED_FRAMEWORKS, scaffold_project
 from orix.core.ui import TUI, console
 
 # Path to the current directory where the package is installed
@@ -86,6 +87,22 @@ def create(project_name, framework, docker, auth, spec, output):
             console.print(f"\n[bold green]Success![/bold green] Project created at: [cyan]{path}[/cyan]")
         except Exception as e:
             console.print(f"\n[bold red]Error:[/bold red] {str(e)}")
+
+@cli.command()
+@click.argument("project_name")
+@click.option("--framework", "framework", required=True, type=click.Choice(SUPPORTED_FRAMEWORKS, case_sensitive=False), help="Framework to scaffold.")
+@click.option("--database", type=click.Choice(SUPPORTED_DATABASES, case_sensitive=False), default="sqlite", show_default=True, help="Database backend for supported Python frameworks.")
+@click.option("--docker/--no-docker", default=False, help="Include a Dockerfile and, where applicable, Compose configuration.")
+@click.option("--output-dir", type=click.Path(file_okay=False), default=".", show_default=True, help="Parent directory for the generated project.")
+def scaffold(project_name, framework, database, docker, output_dir):
+    """Generate a starter project for Django, FastAPI, Next.js, React, or Flutter."""
+    try:
+        path = scaffold_project(project_name, framework, output_dir, database=database, docker=docker)
+        console.print(f"\n[bold green]Success![/bold green] Project created at: [cyan]{path}[/cyan]")
+    except (FileExistsError, ValueError, OSError) as exc:
+        console.print(f"[bold red]Scaffolding failed:[/bold red] {exc}")
+        raise click.ClickException(str(exc)) from exc
+
 
 @cli.command()
 @click.argument("source", required=True)
