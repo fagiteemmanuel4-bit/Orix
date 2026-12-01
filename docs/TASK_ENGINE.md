@@ -19,7 +19,7 @@ class MyAgent:
         return {"summary": "completed work", "evidence": []}
 ```
 
-Adapters are registered in the `orix.agents` Python entry-point group. The entry point may resolve to an adapter instance or a zero-argument adapter class. Each adapter must expose a unique `name` and `execute(context, task_input)` method. This lets Claude Code, Codex, and other integrations share the same task lifecycle without coupling the scheduler to a specific provider.
+Orix now registers first-party local adapters for Codex CLI, Claude Code, and Gemini CLI automatically; see [Local Coding-Agent Coordinator](AGENT_COORDINATOR.md). Third-party adapters are registered in the `orix.agents` Python entry-point group. The entry point may resolve to an adapter instance or a zero-argument adapter class. Each adapter must expose a unique `name` and `execute(context, task_input)` method. This lets Claude Code, Codex, and other integrations share the same task lifecycle without coupling the scheduler to a specific provider.
 
 Example package metadata:
 

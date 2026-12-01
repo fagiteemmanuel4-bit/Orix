@@ -714,6 +714,8 @@ def _task_engine():
     from orix.core.task_engine import AgentRegistry, TaskEngine
 
     registry = AgentRegistry()
+    from orix.core.agent_coordinator import register_builtin_adapters
+    register_builtin_adapters(registry)
     discovered = metadata.entry_points()
     adapters = discovered.select(group="orix.agents") if hasattr(discovered, "select") else discovered.get("orix.agents", [])
     for entry in adapters:
@@ -727,6 +729,71 @@ def _task_engine():
     if concurrency < 1:
         raise click.ClickException("ORIX_TASK_CONCURRENCY must be a positive integer.")
     return TaskEngine(os.getcwd(), registry=registry, max_concurrency=concurrency)
+
+
+
+@cli.group(name="agents")
+def agents_group():
+    """Discover and inspect locally installed coding agents."""
+    pass
+
+
+@agents_group.command(name="list")
+def agents_list():
+    """List first-party coding agents detected on this computer."""
+    from orix.core.agent_coordinator import builtin_agent_adapters
+
+    table = Table(title="Local Coding Agents")
+    table.add_column("Agent", style="cyan")
+    table.add_column("Command")
+    table.add_column("Availability")
+    table.add_column("Version")
+    table.add_column("Sign-in")
+    for adapter in builtin_agent_adapters():
+        item = adapter.availability()
+        table.add_row(
+            item.name,
+            item.executable,
+            "[green]Installed[/green]" if item.installed else "[dim]Not found[/dim]",
+            item.version or "—",
+            "Use the agent's own account",
+        )
+    console.print(table)
+    console.print("Orix does not ask for or store model API keys.")
+    console.print("Install and sign in to an agent using its own official CLI.")
+
+
+@agents_group.command(name="run")
+@click.option("--agent", "agent_name", required=True, help="Installed agent: codex, claude, or gemini.")
+@click.option("--allow-write", is_flag=True, help="Allow the agent to modify files in this workspace.")
+@click.option("--allow-shell", is_flag=True, help="Allow the agent to execute shell commands.")
+@click.option("--timeout", "timeout_seconds", type=click.IntRange(min=1, max=14400), default=3600, show_default=True)
+@click.argument("prompt")
+def run_agent(agent_name, allow_write, allow_shell, timeout_seconds, prompt):
+    """Run one coding task through the unified Orix coordinator."""
+    if not allow_write or not allow_shell:
+        raise click.ClickException(
+            "Coding agents need explicit approval. Pass both --allow-write and --allow-shell "
+            "to permit workspace edits and shell execution."
+        )
+    engine = _task_engine()
+    try:
+        task = engine.submit(
+            agent_name,
+            {"prompt": prompt, "timeout_seconds": timeout_seconds},
+            permissions=("workspace.write", "shell.execute"),
+            max_attempts=3,
+            concurrency_key=os.getcwd(),
+        )
+        result = engine.run_task(task.id)
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+    console.print(f"Task: {result.id}")
+    console.print(f"Agent: {result.agent}  |  Status: {result.status}")
+    if result.output:
+        console.print(str(result.output.get("result", "")))
+    if result.status != "completed":
+        raise click.ClickException(result.error or f"Agent task ended as {result.status}.")
 
 
 @cli.group(name="task")
