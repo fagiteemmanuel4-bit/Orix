@@ -1,0 +1,13 @@
+{
+  "name": "Repository verification",
+  "stages": [
+    {
+      "key": "verify",
+      "agent": "orix.verify",
+      "input": {
+        "timeout_seconds": 900,
+        "output_path": ".orix/reports/verification.json"
+      }
+    }
+  ]
+}
