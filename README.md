@@ -71,7 +71,7 @@ orix/
 ```bash
 git clone https://github.com/fagiteemmanuel4-bit/Orix.git
 cd Orix
-pip install -e .
+pip install -e ".[verify]"
 ```
 
 Requires Python 3.10+.
@@ -95,7 +95,10 @@ orix doctor
 # Graph file structure and explain flow
 orix explain orix/core/cli.py
 
-# Run behavior-verified agent evaluation scorecard
+# Independently verify project changes
+orix verify . --base origin/main
+
+# Run behavior-verified agent evaluation benchmark
 orix eval
 
 # List local Ollama and configured cloud model statuses
