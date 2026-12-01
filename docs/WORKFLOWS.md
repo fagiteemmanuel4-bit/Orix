@@ -46,6 +46,26 @@ orix workflow events <workflow-id>
 
 Stages run in dependency order. Each agent receives its own `input` plus a `workflow` context containing the workflow ID, stage key, and outputs from completed dependencies. Stage outputs are stored separately from the task engine's event journal.
 
+## Independent verification stage
+
+Use the built-in `orix.verify` stage after implementation to make independent verification part of the same auditable run:
+
+```json
+{
+  "key": "verify",
+  "agent": "orix.verify",
+  "depends_on": ["implement"],
+  "input": {
+    "base": "main",
+    "timeout_seconds": 900,
+    "policy_file": ".orix/verification.toml",
+    "output_path": ".orix/reports/verification.json"
+  }
+}
+```
+
+This stage calls the independent `VerificationEngine` directly; it does not ask a coding agent to grade its own work and does not require an agent adapter or model API key. It stores the full versioned verification report in the stage output and workflow audit history. A `verified` report lets the workflow continue. `review_required` pauses the workflow, and `failed` fails it. The verification policy and checks are the same as `orix verify`; see [VERIFICATION.md](VERIFICATION.md).
+
 ## Approval gates
 
 A stage can request approval explicitly with `"approval_required": true`. By default, stages requesting sensitive permissions also pause before execution. The default sensitive permission list is:
@@ -126,5 +146,5 @@ This integration uses the locally installed GitHub CLI (`gh`) and its existing s
 - Workflow permissions are explicit task grants and approval gates; they are not an OS sandbox.
 - Agent processes run with the local user's OS privileges and may have access beyond the workspace depending on their own configuration.
 - Do not put raw credentials or secrets in workflow definitions, task inputs, outputs, or checkpoints.
-- Independent verification remains a separate step: use `orix verify` after agent work. A successful workflow means its stages returned successfully, not that the code is correct.
+- Add an `orix.verify` stage after agent work to require independent verification before the workflow can complete. Without that stage, a successful workflow means only that its configured stages returned successfully.
 - Workflows and SQLite history are single-machine/local. Distributed workers, remote approvals, cryptographic audit proofs, automatic Git pushes, and automatic merges are not provided.
