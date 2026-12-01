@@ -184,3 +184,17 @@ def test_interrupted_workflow_resumes_from_existing_task_checkpoint(tmp_path):
     assert completed.status == "completed"
     assert attempts == ["implement", "implement"]
     assert workflows.stages(workflow.id)[0].output["resumed"] == {"safe_step": 1}
+
+
+def test_project_policy_can_require_git_and_a_clean_worktree(tmp_path):
+    init_git(tmp_path)
+    tasks, _ = make_engines(tmp_path)
+    policy = tmp_path / "strict-workflow.toml"
+    policy.write_text(
+        '[workflow]\\nrequire_git = true\\nrequire_clean_worktree = true\\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "README.md").write_text("uncommitted change\\n", encoding="utf-8")
+    strict = WorkflowEngine(tmp_path, task_engine=tasks, policy_file=policy)
+    with pytest.raises(WorkflowError, match="clean Git working tree"):
+        strict.create(definition([{"key": "inspect", "agent": "worker"}]))
