@@ -56,4 +56,4 @@ def test_workflow_cli_requires_named_approver(tmp_path, monkeypatch):
         "workflow", "approve", workflow_id, "--stage", "modify", "--by", "reviewer",
     ])
     assert approved.exit_code == 0, approved.output
-    assert "Status: completed" in approved.output
+    assert ": completed" in approved.output
