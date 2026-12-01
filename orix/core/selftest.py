@@ -58,6 +58,12 @@ class OrixSelfTest:
         # 13. Persistent task control plane
         checks.append(self._check_task_engine())
 
+        # 14. Governed workflow execution
+        checks.append(self._check_workflow_engine())
+
+        # 15. Independent verification engine
+        checks.append(self._check_verification_engine())
+
         return checks
 
     def _check_package(self) -> Dict[str, Any]:
@@ -205,5 +211,62 @@ class OrixSelfTest:
             }
         except Exception as e:
             return {"name": "Task Control Plane", "status": False, "details": str(e)}
+        finally:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+    def _check_workflow_engine(self) -> Dict[str, Any]:
+        from orix.core.task_engine import AgentRegistry, CallableAgentAdapter, TaskEngine
+        from orix.core.workflows import WorkflowEngine
+
+        temp_dir = tempfile.mkdtemp()
+        try:
+            registry = AgentRegistry()
+            registry.register(CallableAgentAdapter(
+                "self-test-workflow-agent",
+                lambda context, task_input: {"result": "ok"},
+            ))
+            tasks = TaskEngine(temp_dir, registry=registry, max_concurrency=1)
+            workflows = WorkflowEngine(temp_dir, task_engine=tasks)
+            workflow = workflows.create({
+                "name": "Orix release self-test",
+                "stages": [{"key": "probe", "agent": "self-test-workflow-agent"}],
+            })
+            result = workflows.run(workflow.id)
+            passed = result.status == "completed" and workflows.stages(workflow.id)[0].status == "completed"
+            return {
+                "name": "Governed Workflows",
+                "status": passed,
+                "details": "Workflow persistence, task adapter execution, and stage completion verified.",
+            }
+        except Exception as e:
+            return {"name": "Governed Workflows", "status": False, "details": str(e)}
+        finally:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+
+    def _check_verification_engine(self) -> Dict[str, Any]:
+        from orix.core.verification import VerificationEngine
+
+        temp_dir = tempfile.mkdtemp()
+        try:
+            policy = Path(temp_dir) / "self-test-verification.toml"
+            policy.write_text(
+                "[verification]\\nrequire_tests = false\\nrequire_lint = false\\n"
+                "require_types = false\\nrequire_security = false\\n"
+                "require_diff_impact = false\\nrequire_api_contracts = false\\n",
+                encoding="utf-8",
+            )
+            report = VerificationEngine().verify(temp_dir, policy_file=policy)
+            passed = report.status == "verified" and any(
+                check.name == "python_syntax" and check.status == "passed"
+                for check in report.checks
+            )
+            return {
+                "name": "Independent Verification",
+                "status": passed,
+                "details": "Python syntax scan and evidence report generation verified.",
+            }
+        except Exception as e:
+            return {"name": "Independent Verification", "status": False, "details": str(e)}
         finally:
             shutil.rmtree(temp_dir, ignore_errors=True)
