@@ -938,7 +938,9 @@ def task_cancel(task_id):
 @click.option("--timeout", "timeout_seconds", type=click.IntRange(min=1, max=14400), default=600, show_default=True)
 @click.option("--json", "json_output", is_flag=True, help="Print the versioned machine-readable verification report.")
 @click.option("--output", "output_path", type=click.Path(dir_okay=False, path_type=str), default=None, help="Write the JSON report to this file.")
-def verify_command(project, base_ref, timeout_seconds, json_output, output_path):
+@click.option("--policy", "policy_file", type=click.Path(exists=True, dir_okay=False, path_type=str), default=None, help="TOML verification policy file.")
+@click.option("--baseline", "baseline_report", type=click.Path(exists=True, dir_okay=False, path_type=str), default=None, help="Previous JSON report for regression comparison.")
+def verify_command(project, base_ref, timeout_seconds, json_output, output_path, policy_file, baseline_report):
     """Independently verify project syntax, tests, quality, security, and diff impact."""
     from orix.core.verification import VerificationEngine, VerificationError, write_report
 
