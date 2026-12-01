@@ -192,8 +192,8 @@ def test_placeholder_detector_handles_bare_and_called_not_implemented_error(tmp_
     from orix.core.verification import _placeholder_findings
 
     (tmp_path / "stubs.py").write_text(
-        "def bare():\\n    raise NotImplementedError\\n"
-        "def called():\\n    raise NotImplementedError()\\n",
+        "def bare():\n    raise NotImplementedError\n"
+        "def called():\n    raise NotImplementedError()\n",
         encoding="utf-8",
     )
     findings = _placeholder_findings(tmp_path, ["stubs.py"])
