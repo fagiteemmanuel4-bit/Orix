@@ -30,7 +30,9 @@ To make Orix trustworthy, all features are classified by their stability and rea
 - **Code Explain Analyzer (`orix explain`)**: Statically parses directory layouts or source file components, imports, and risks.
 - **Model-Agnostic Providers**: Pluggable support for OpenAI, Anthropic, Gemini, OpenRouter, and local Ollama interfaces.
 - **Persistent Task Control Plane (`orix task`)**: SQLite-backed task lifecycle, durable inputs/outputs, structured events, explicit resume, task permissions, bounded concurrency, and a provider-neutral agent adapter contract. See [Task Engine documentation](docs/TASK_ENGINE.md).
-- **Independent Verification Engine (`orix verify`)**: Runs syntax, tests, lint, type, security, and Git diff checks with evidence-backed reports. See [Verification documentation](docs/VERIFICATION.md).\n- **Governed Workflows (`orix workflow`)**: Durable multi-stage agent workflows with dependency ordering, human approval gates, project policy, resumability, Git awareness, audit history, and optional GitHub PR creation. See [Workflow documentation](docs/WORKFLOWS.md).\n- **Agent Evaluation Benchmark (`orix eval`)**: Five task-based benchmark scenarios with independent validators and JSON scorecards. See [Evaluation documentation](docs/EVAL.md).
+- **Independent Verification Engine (`orix verify`)**: Runs syntax, tests, lint, type, security, and Git diff checks with evidence-backed reports. See [Verification documentation](docs/VERIFICATION.md).
+- **Governed Workflows (`orix workflow`)**: Durable multi-stage agent workflows with dependency ordering, human approval gates, project policy, resumability, Git awareness, audit history, and optional GitHub PR creation. See [Workflow documentation](docs/WORKFLOWS.md).
+- **Agent Evaluation Benchmark (`orix eval`)**: Five task-based benchmark scenarios with independent validators and JSON scorecards. See [Evaluation documentation](docs/EVAL.md).
 - **Release Validation Gate (`orix self-test`)**: Click-driven validation checking 100% of the active Orix sub-systems.
 
 ### 🧪 Experimental (Subject to change)
@@ -47,12 +49,14 @@ orix/
 ├── core/
 │   ├── cli.py             # Click-based CLI commands and entry points
 │   ├── task_engine.py     # Persistent task lifecycle, scheduler, events, and agent registry
+│   ├── workflows.py      # Governed multi-stage workflows and approval checkpoints
 │   ├── architect.py       # Heuristic and structural system blueprinting
 │   ├── forge.py           # Multi-stage resumable project scaffolding workflow
 │   ├── ai_providers.py    # Model-agnostic AI provider abstractions
 │   ├── doctor.py          # Evidence-driven workspace diagnostics
 │   ├── explain.py         # Static code structure and execution flow analyst
-│   ├── eval.py            # Agent performance benchmark scorecards\n│   ├── verification.py    # Independent repository verification and evidence reports
+│   ├── eval.py            # Agent performance benchmark scorecards
+│   ├── verification.py    # Independent repository verification and evidence reports
 │   ├── indexer.py         # AST syntax and module imports analyzer
 │   ├── keyword_store.py   # Truthful local workspace keyword database (was SimpleVectorStore)
 │   ├── orchestrator.py    # Wires plugins + renderer together, drives generation
