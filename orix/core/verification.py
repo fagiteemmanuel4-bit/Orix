@@ -39,6 +39,7 @@ class VerificationPolicy:
     require_lint: bool = True
     require_types: bool = True
     require_security: bool = True
+    require_diff_impact: bool = True
     require_api_contracts: bool = False
     require_test_changes_for_source_changes: bool = False
 
@@ -328,7 +329,7 @@ class VerificationEngine:
         changed_files: list[str] = []
         git = shutil.which("git")
         if not git:
-            checks.append(_check("diff_impact", "skipped", True, check_started,
+            checks.append(_check("diff_impact", "skipped", policy.require_diff_impact, check_started,
                 "Git is unavailable; changed-file impact could not be inspected."))
         else:
             try:
@@ -348,12 +349,12 @@ class VerificationEngine:
                     changed_files = sorted(set(changed_files))
                     diff_command = [git, "diff", "--check", "HEAD"] if not base_ref else [git, "diff", "--check", f"{base_ref}...HEAD"]
                     code, output = _run(diff_command, root, 30)
-                    checks.append(_check("diff_impact", "passed" if code == 0 else "failed", True,
+                    checks.append(_check("diff_impact", "passed" if code == 0 else "failed", policy.require_diff_impact,
                         check_started, f"Inspected {len(changed_files)} changed path(s); whitespace check passed." if code == 0
                         else "Git reported whitespace or patch errors.", command=diff_command,
                         exit_code=code, output=output))
             except (OSError, subprocess.TimeoutExpired, VerificationError) as exc:
-                checks.append(_check("diff_impact", "error", True, check_started,
+                checks.append(_check("diff_impact", "error", policy.require_diff_impact, check_started,
                     f"Git diff inspection failed: {exc}"))
 
         # Heuristic placeholder detection is a review signal, never a false claim
