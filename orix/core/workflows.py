@@ -6,7 +6,10 @@ import os
 import shutil
 import sqlite3
 import subprocess
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib
 import uuid
 from contextlib import closing
 from dataclasses import dataclass
