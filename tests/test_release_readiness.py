@@ -1,4 +1,5 @@
 from click.testing import CliRunner
+from importlib.metadata import version as distribution_version
 
 import orix
 from orix.core.cli import cli
@@ -10,6 +11,7 @@ from orix.version import __version__
 
 def test_package_version_is_shared_by_public_api_and_cli():
     assert orix.__version__ == __version__
+    assert distribution_version("orix") == __version__
     result = CliRunner().invoke(cli, ["--version"])
     assert result.exit_code == 0
     assert __version__ in result.output
