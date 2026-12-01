@@ -55,6 +55,7 @@ A stage can request approval explicitly with `"approval_required": true`. By def
 - `git.push`
 - `github.pull_request.create`
 - `deploy.production`
+- `admin` (the task engine’s elevated grant)
 
 When a run pauses, inspect it and approve the exact stage:
 
