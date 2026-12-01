@@ -21,7 +21,7 @@ Orix is a CLI-first engineering tool, not another coding model or visual IDE. Ag
 
 To make Orix trustworthy, all features are classified by their stability and readiness below:
 
-### ✅ Stable (Actually Works)
+### Stable foundations
 - **Plugin Loading & Discovery**: Auto-discovery of custom plugins and frameworks at runtime.
 - **System Architecture Specifier (`orix architect`)**: Designs system spec blueprints under `.orix/` (`architecture.yaml`, `plan.yaml`, and `decisions.md`).
 - **Resumable Scaffold Workflow (`orix forge`)**: Coordinates a multi-stage project generation loop with resumption capabilities (`.orix/forge_checkpoint.json`).
