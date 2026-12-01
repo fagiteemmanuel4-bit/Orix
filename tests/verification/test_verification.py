@@ -59,7 +59,10 @@ def test_pytest_is_executed_as_argument_array(tmp_path, monkeypatch):
 
 
 def test_lint_type_security_checks_run_when_installed(tmp_path, monkeypatch):
-    monkeypatch.setattr(\n        "orix.core.verification.importlib.util.find_spec",\n        lambda name: object() if name in {"ruff", "mypy", "bandit"} else None,\n    )
+    monkeypatch.setattr(
+        "orix.core.verification.importlib.util.find_spec",
+        lambda name: object() if name in {"ruff", "mypy", "bandit"} else None,
+    )
     monkeypatch.setattr("orix.core.verification.shutil.which", lambda _: "/usr/bin/git")
     calls = []
 
