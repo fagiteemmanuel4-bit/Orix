@@ -961,6 +961,8 @@ def workflow_start(definition_file):
     console.print(f"Name: {result.name}  |  Status: {result.status}")
     if result.error:
         console.print(f"[yellow]{result.error}[/yellow]")
+    if result.status in {"failed", "review_required"}:
+        raise click.exceptions.Exit(1)
 
 
 @workflow_group.command(name="run")
@@ -974,6 +976,8 @@ def workflow_run(workflow_id):
     console.print(f"Workflow {result.id}: {result.status}")
     if result.error:
         console.print(result.error)
+    if result.status in {"failed", "review_required"}:
+        raise click.exceptions.Exit(1)
 
 
 @workflow_group.command(name="approve")
@@ -991,6 +995,8 @@ def workflow_approve(workflow_id, stage_key, approver):
     console.print(f"Workflow {result.id}: {result.status}")
     if result.error:
         console.print(result.error)
+    if result.status in {"failed", "review_required"}:
+        raise click.exceptions.Exit(1)
 
 
 @workflow_group.command(name="resume")
@@ -1004,6 +1010,8 @@ def workflow_resume(workflow_id):
     console.print(f"Workflow {result.id}: {result.status}")
     if result.error:
         console.print(result.error)
+    if result.status in {"failed", "review_required"}:
+        raise click.exceptions.Exit(1)
 
 
 @workflow_group.command(name="list")
