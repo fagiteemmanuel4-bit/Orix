@@ -360,7 +360,15 @@ class VerificationEngine:
         # Heuristic placeholder detection is a review signal, never a false claim
         # that a stub is definitely a defect.
         check_started = time.monotonic()
-        placeholders = _placeholder_findings(root, changed_files)
+        # In a non-Git directory there is no changed-file set, so inspect the
+        # project source tree rather than silently skipping completeness hints.
+        completeness_paths = changed_files
+        if not completeness_paths:
+            completeness_paths = [
+                path.relative_to(root).as_posix()
+                for path in files
+            ]
+        placeholders = _placeholder_findings(root, completeness_paths)
         checks.append(_check("implementation_completeness",
             "review_required" if placeholders else "passed",
             bool(source_changes := [p for p in changed_files if p.endswith(".py")]),
