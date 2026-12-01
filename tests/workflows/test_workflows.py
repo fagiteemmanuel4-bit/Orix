@@ -178,6 +178,8 @@ def test_interrupted_workflow_resumes_from_existing_task_checkpoint(tmp_path):
         workflows.run(workflow.id)
     interrupted_task = workflows.stages(workflow.id)[0].task_id
     assert tasks.get(interrupted_task).status == "interrupted"
+    workflows = WorkflowEngine(tmp_path, task_engine=tasks)
+    assert workflows.get(workflow.id).status == "interrupted"
     completed = workflows.run(workflow.id)
     assert completed.status == "completed"
     assert attempts == ["implement", "implement"]
