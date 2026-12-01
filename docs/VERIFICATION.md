@@ -11,7 +11,7 @@
 - **Security:** runs Bandit when installed.
 - **API contracts:** validates discovered OpenAPI JSON/YAML files with `openapi-spec-validator` when available.
 - **Diff impact:** inspects changed paths and Git whitespace errors; source changes without a test-file change produce a human-review warning.
-- **Implementation completeness:** flags obvious changed Python function stubs (`pass`, `...`, or `NotImplementedError`) for human review.
+- **Implementation completeness:** flags obvious Python function stubs in changed files (or the project tree when no Git diff is available) (`pass`, `...`, or `NotImplementedError`) for human review.
 - **Regression comparison:** `--baseline` compares current check outcomes with a previous JSON report and flags checks that previously passed but now fail.
 
 Each check records its status, duration, command (when applicable), exit code, summary, and bounded output. The JSON report has a versioned schema and an overall status:
