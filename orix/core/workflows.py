@@ -129,6 +129,7 @@ class WorkflowEngine:
             self.db_path = (self.workspace / self.db_path).resolve()
         self.policy = self._load_policy(policy_file)
         self._initialize()
+        self._recover_interrupted_workflows()
 
     def _load_policy(self, policy_file: Optional[str | Path]) -> dict[str, Any]:
         candidates = [Path(policy_file).expanduser()] if policy_file else [
@@ -196,6 +197,36 @@ class WorkflowEngine:
             os.chmod(self.db_path, 0o600)
         except OSError:
             pass
+
+    def _recover_interrupted_workflows(self) -> None:
+        """Reconcile workflow rows after TaskEngine has recovered orphaned tasks."""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT id FROM workflow_runs WHERE status='running'"
+            ).fetchall()
+        for item in rows:
+            workflow_id = item["id"]
+            with closing(self._connect()) as db:
+                stages = db.execute(
+                    "SELECT stage_key,task_id,status FROM workflow_stages "
+                    "WHERE workflow_id=? AND status='running'",
+                    (workflow_id,),
+                ).fetchall()
+            for stage in stages:
+                if not stage["task_id"]:
+                    continue
+                try:
+                    task = self.task_engine.get(stage["task_id"])
+                except TaskError:
+                    continue
+                if task.status == "interrupted":
+                    self._update_stage(workflow_id, stage["stage_key"], "interrupted", error=task.error)
+                    self._set_run(workflow_id, "interrupted", task.error)
+                    self._event(workflow_id, "workflow.interrupted", {
+                        "stage": stage["stage_key"], "task_id": task.id,
+                        "reason": "recovered_after_process_exit",
+                    })
+                    break
 
     def git_snapshot(self) -> GitSnapshot:
         git = shutil.which("git")
