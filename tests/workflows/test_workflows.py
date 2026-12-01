@@ -198,3 +198,23 @@ def test_project_policy_can_require_git_and_a_clean_worktree(tmp_path):
     strict = WorkflowEngine(tmp_path, task_engine=tasks, policy_file=policy)
     with pytest.raises(WorkflowError, match="clean Git working tree"):
         strict.create(definition([{"key": "inspect", "agent": "worker"}]))
+
+
+def test_workflow_can_run_native_independent_verification_stage(tmp_path):
+    _, workflows = make_engines(tmp_path)
+    policy = tmp_path / "verify-policy.toml"
+    policy.write_text(
+        "[verification]\nrequire_tests = false\nrequire_lint = false\n"
+        "require_types = false\nrequire_security = false\nrequire_diff_impact = false\n",
+        encoding="utf-8",
+    )
+    workflow = workflows.create(definition([
+        {"key": "verify", "agent": "orix.verify", "input": {"policy_file": str(policy)}},
+    ]))
+    completed = workflows.run(workflow.id)
+    assert completed.status == "completed"
+    stage = workflows.stages(workflow.id)[0]
+    assert stage.status == "completed"
+    assert stage.task_id is None
+    assert stage.output["status"] == "verified"
+    assert any(event.event_type == "workflow.verification_completed" for event in workflows.events(workflow.id))
