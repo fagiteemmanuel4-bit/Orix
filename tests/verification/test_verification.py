@@ -186,3 +186,17 @@ def test_verify_cli_emits_clean_json_and_writes_report(tmp_path, monkeypatch):
     payload = json.loads(result.output)
     assert payload["status"] == "verified"
     assert json.loads(destination.read_text(encoding="utf-8"))["status"] == "verified"
+
+
+def test_placeholder_detector_handles_bare_and_called_not_implemented_error(tmp_path):
+    from orix.core.verification import _placeholder_findings
+
+    (tmp_path / "stubs.py").write_text(
+        "def bare():\\n    raise NotImplementedError\\n"
+        "def called():\\n    raise NotImplementedError()\\n",
+        encoding="utf-8",
+    )
+    findings = _placeholder_findings(tmp_path, ["stubs.py"])
+    assert len(findings) == 2
+    assert any("bare" in item for item in findings)
+    assert any("called" in item for item in findings)
