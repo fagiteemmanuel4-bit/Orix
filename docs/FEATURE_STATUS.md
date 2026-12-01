@@ -1,21 +1,32 @@
-# Orix Feature Status Report — Release-Candidate Version (P0.5)
+# Orix Feature Status
 
-This status report details the fully audited, technically defensible readiness states of Orix sub-systems.
+This page distinguishes established CLI foundations from features that are still experimental. “Stable foundation” means the behavior is covered by repository tests and is suitable for evaluation; it is not a security certification or a guarantee of production readiness.
 
----
+## Feature matrix
 
-## 📊 Core Component Readiness Matrix
+| Feature | Status | Primary implementation | Scope and caveat |
+| --- | --- | --- | --- |
+| Project scaffolding | Stable foundation | `orix/core/scaffolding.py` | Deterministic Django, FastAPI, React/Vite, Next.js, and Flutter starter generation; generated projects still need application-specific security and deployment work. |
+| Plugin loading and discovery | Stable foundation | `orix/core/plugin_manager.py` | Local Python plugin discovery and loading. Only install plugins from sources you trust. |
+| Architecture, diagnostics, explain | Stable foundation | `architect.py`, `doctor.py`, `explain.py` | Local project planning and inspection utilities; outputs are analysis aids, not formal proofs. |
+| Persistent task control plane | Stable foundation | `orix/core/task_engine.py` | SQLite-backed task lifecycle, adapter registry, checkpoints, events, and explicit permission checks. Permissions are application-level, not OS isolation. |
+| Independent verification | Stable foundation, Python-first | `orix/core/verification.py` | Python syntax, tests, optional quality/security tools, OpenAPI checks, diff review, and JSON evidence reports. No broad multi-language verification claim. |
+| Agent evaluation benchmark | Stable foundation | `orix/core/eval.py` | Five task-based benchmark scenarios with deterministic validators. It is not a general repository verifier. |
+| Local coding-agent coordinator | Experimental | `orix/core/agent_coordinator.py` | Adapters for locally installed Codex CLI, Claude Code, and Gemini CLI. Vendor CLI behavior can change independently. |
+| Governed workflows | Experimental | `orix/core/workflows.py` | Dependency-ordered stages, approval gates, local persistence, Git awareness, and optional explicit PR creation. Approver labels are not authenticated identities. |
+| Autonomous model-driven agent session | Experimental | `orix/core/agent.py` | Model-driven observe/plan/act loop. Review its actions and permission requirements carefully. |
+| Project indexing and dependents | Experimental | `orix/core/indexer.py` | Local source indexing and dependency relationships; language coverage is limited. |
 
-| Feature | Stability | Primary Location | Key Audited Implementation Details |
-| :--- | :--- | :--- | :--- |
-| **Model-Agnostic AI Providers** | **STABLE** | `orix/core/ai_providers.py` | Full BYOK (Bring Your Own Key) architecture with centralized `MODEL_REGISTRY`. Concrete adapters handle OpenAI, Anthropic, Gemini, OpenRouter, and local Ollama APIs. Includes `MockProvider` for complete offline test repeatability. |
-| **Structured Workspace Toolbox** | **STABLE** | `orix/core/toolbox.py` | Every tool specifies exact typed schemas, permission levels, validation, and structured dictionary output/error formats. Enforces sandboxed Path Traversal resolution checks. |
-| **System Specifier (`orix architect`)** | **STABLE** | `orix/core/architect.py` | Parses prompting intents to produce `.orix/architecture.yaml`, `.orix/plan.yaml`, and `.orix/decisions.md` before code gets generated. |
-| **Resumable Scaffolding (`orix forge`)** | **STABLE** | `orix/core/forge.py` | Structured requirement analysis. Automatically installs pip packages, physically runs generated test suites inside output folders, parses exit codes/counts, and tracks stage checkpoints via `.orix/forge_checkpoint.json`. |
-| **Diagnostics (`orix doctor`)** | **STABLE** | `orix/core/doctor.py` | Strictly evidence-driven findings categorized by severity (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`). Directly derives unweighted scores from these rules. |
-| **Code Explain Analyst (`orix explain`)** | **STABLE** | `orix/core/explain.py` | Parses module docstrings, function blocks, import lists, and reports complexity/security risks. Supports full directory graphs. |
-| **Release Validation Gate (`orix self-test`)** | **STABLE** | `orix/core/selftest.py` | Comprehensive click-driven diagnostic command running offline checks across all 12 key Orix subsystems. |
-| **Keyword Index Store** | **STABLE** | `orix/core/keyword_store.py` | Renamed from SimpleVectorStore to truth-driven `KeywordIndexStore`. Does not pretend to do vector similarity searches; instead implements precise local index keyword matches. |
-| **Automated Evaluation (`orix eval`)** | **STABLE** | `orix/core/eval.py` | Sandboxes the agent loop over 5 distinct, isolated benchmark scenarios and reports exact scorecard metrics (iterations, passes, tokens). |
-| **Project-Scoped Memory** | **STABLE** | `orix/core/memory.py` | Project-isolated memory written strictly to `.orix/memory.json` in the current workspace. Automatically scrubs private API keys or credential matches before writing to disk. |
-| **Autonomous Agent Loop** | **EXPERIMENTAL** | `orix/core/agent.py` | Active reasoning/action execution loops following `OBSERVE -> PLAN -> REQUEST PERMISSION -> ACT -> TEST -> OBSERVE RESULT -> FIX -> VERIFY` with auto-repair loops and retry bounds. |
+## Release validation
+
+`orix self-test` performs offline smoke checks for core imports, CLI loading, configuration, workspace toolbox, permissions, plugin discovery, indexing, memory, diagnostics, Forge, the agent loop, task execution, governed workflow execution, and independent verification.
+
+The automated test suite is the broader regression gate. CI currently tests Python 3.10, 3.11, and 3.12 on Ubuntu and builds/smoke-tests package distributions. Consult [Beta Readiness](BETA_READINESS.md) for the exact release checklist and platform caveats.
+
+## Security and assurance
+
+- A successful task or workflow means the configured stages returned successfully; it does not prove the code is correct.
+- Include the built-in `orix.verify` stage or run `orix verify` separately when independent verification is required.
+- Local agents, tests, plugins, and verification tools execute with the current user's OS privileges. Orix is not an OS sandbox.
+- Workflow approval labels are not authenticated identities; SQLite history is not a cryptographically tamper-proof audit ledger.
+- Read the [Security Model](SECURITY.md) before running untrusted code or agent instructions.
