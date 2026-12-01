@@ -1,9 +1,8 @@
 """
-Orix X - Universal Developer OS CLI Platform
+Orix — Provider-neutral Engineering Control Plane
 
-A model-agnostic developer environment CLI that decouples scaffolding,
-workspace diagnostics, system blueprinting, and multi-stage generation
-from underlying model instances.
+Coordinate local coding agents, persist engineering workflows, and independently
+verify software changes through a CLI-first developer tool.
 """
 
 from orix.version import __version__
