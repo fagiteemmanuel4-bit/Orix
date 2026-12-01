@@ -147,7 +147,11 @@ The generated projects are starter foundations, not production-ready deployments
 
 ---
 
-## Beta readiness\n\nOrix is preparing for a public beta. Review the [beta readiness guide](docs/BETA_READINESS.md) for supported environments, installation paths, security boundaries, known limitations, and the release checklist. Do not treat a successful workflow run as proof of code correctness; include an `orix.verify` stage or run `orix verify` separately.\n\n## 🧪 Development & Testing
+## Beta readiness
+
+Orix is preparing for a public beta. Review the [beta readiness guide](docs/BETA_READINESS.md) for supported environments, installation paths, security boundaries, known limitations, and the release checklist. Do not treat a successful workflow run as proof of code correctness; include an `orix.verify` stage or run `orix verify` separately.
+
+## 🧪 Development & Testing
 
 Orix prioritizes rigorous automated verification. Run the full test suite across the task engine, indexer, toolbox, doctor, agent, and security boundaries:
 
