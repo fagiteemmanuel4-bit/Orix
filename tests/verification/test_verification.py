@@ -157,3 +157,29 @@ def test_policy_rejects_unknown_keys(tmp_path):
     (tmp_path / "orix-verify.toml").write_text("[verification]\\nmade_up = true\\n", encoding="utf-8")
     with pytest.raises(VerificationError, match="Unknown verification policy"):
         VerificationEngine().verify(tmp_path)
+
+
+def test_verify_cli_emits_clean_json_and_writes_report(tmp_path, monkeypatch):
+    from click.testing import CliRunner
+    from orix.core.cli import cli
+
+    (tmp_path / "orix-verify.toml").write_text(
+        "[verification]\\nrequire_tests = false\\nrequire_lint = false\\n"
+        "require_types = false\\nrequire_security = false\\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("orix.core.verification.importlib.util.find_spec", lambda _: None)
+    monkeypatch.setattr("orix.core.verification.shutil.which", lambda _: "/usr/bin/git")
+
+    def fake_run(command, root, timeout):
+        if command[1:3] == ["rev-parse", "--show-toplevel"]:
+            return 0, str(root)
+        return 0, ""
+
+    monkeypatch.setattr("orix.core.verification._run", fake_run)
+    destination = tmp_path / "report.json"
+    result = CliRunner().invoke(cli, ["verify", str(tmp_path), "--json", "--output", str(destination)])
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert payload["status"] == "verified"
+    assert json.loads(destination.read_text(encoding="utf-8"))["status"] == "verified"
