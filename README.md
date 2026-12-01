@@ -31,12 +31,12 @@ To make Orix trustworthy, all features are classified by their stability and rea
 - **Model-Agnostic Providers**: Pluggable support for OpenAI, Anthropic, Gemini, OpenRouter, and local Ollama interfaces.
 - **Persistent Task Control Plane (`orix task`)**: SQLite-backed task lifecycle, durable inputs/outputs, structured events, explicit resume, task permissions, bounded concurrency, and a provider-neutral agent adapter contract. See [Task Engine documentation](docs/TASK_ENGINE.md).
 - **Independent Verification Engine (`orix verify`)**: Runs syntax, tests, lint, type, security, and Git diff checks with evidence-backed reports. See [Verification documentation](docs/VERIFICATION.md).
-- **Governed Workflows (`orix workflow`)**: Durable multi-stage agent workflows with dependency ordering, human approval gates, project policy, resumability, Git awareness, audit history, and optional GitHub PR creation. See [Workflow documentation](docs/WORKFLOWS.md).
 - **Agent Evaluation Benchmark (`orix eval`)**: Five task-based benchmark scenarios with independent validators and JSON scorecards. See [Evaluation documentation](docs/EVAL.md).
 - **Release Validation Gate (`orix self-test`)**: Click-driven validation checking 100% of the active Orix sub-systems.
 
 ### 🧪 Experimental (Subject to change)
 - **Local Coding-Agent Coordinator**: One Orix interface for locally installed Codex CLI, Claude Code, and Gemini CLI, using each agent's own sign-in with no Orix model API-key setup. See [Agent Coordinator documentation](docs/AGENT_COORDINATOR.md).
+- **Governed Workflows (`orix workflow`)**: Durable multi-stage agent workflows with dependency ordering, human approval gates, project policy, resumability, Git awareness, audit history, and optional GitHub PR creation. See [Workflow documentation](docs/WORKFLOWS.md).
 - **Autonomous Coding Agent Session (`orix agent`)**: Active model-driven loop matching `OBSERVE -> PLAN -> REQUEST PERMISSION -> ACT -> TEST -> OBSERVE RESULT -> FIX -> VERIFY`.
 - **Project Indexing & Dependents Tracking**: Parses imports and cross-module dependents using local AST logic.
 
