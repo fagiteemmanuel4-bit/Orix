@@ -331,7 +331,8 @@ class WorkflowEngine:
         for stage in stages:
             if self.policy["allowed_agents"] and stage["agent"] not in self.policy["allowed_agents"]:
                 raise WorkflowError(f"Policy does not allow agent '{stage['agent']}'.")
-            self.task_engine.registry.get(stage["agent"])
+            if stage["agent"] != "orix.verify":
+                self.task_engine.registry.get(stage["agent"])
         snapshot = self.git_snapshot()
         if self.policy["require_git"] and not snapshot.is_repository:
             raise WorkflowError("Workflow policy requires a Git repository.")
@@ -508,6 +509,56 @@ class WorkflowEngine:
                 current_git = self._guard_git(self.get(workflow_id))
                 self._update_stage(workflow_id, stage.key, "running", git_before_json=_dump(current_git.__dict__))
                 self._event(workflow_id, "workflow.stage_started", {"stage": stage.key, "agent": stage.agent})
+                if stage.agent == "orix.verify":
+                    from orix.core.verification import VerificationEngine, write_report
+                    config = stage.input if isinstance(stage.input, dict) else {}
+                    try:
+                        report = VerificationEngine().verify(
+                            self.workspace,
+                            base_ref=config.get("base"),
+                            timeout_seconds=config.get("timeout_seconds", 600),
+                            policy_file=config.get("policy_file"),
+                            baseline_report=config.get("baseline_report"),
+                        )
+                        if config.get("output_path"):
+                            write_report(report, config["output_path"])
+                    except Exception as exc:
+                        raise WorkflowError(f"Independent verification stage '{stage.key}' could not run: {exc}") from exc
+                    report_data = report.to_dict()
+                    after_git = self.git_snapshot()
+                    if report.status == "verified":
+                        self._update_stage(
+                            workflow_id, stage.key, "completed", output_json=_dump(report_data),
+                            git_after_json=_dump(after_git.__dict__), error=None,
+                        )
+                        outputs[stage.key] = report_data
+                        self._event(workflow_id, "workflow.verification_completed", {
+                            "stage": stage.key, "status": report.status,
+                            "checks": len(report.checks), "git_after": after_git.__dict__,
+                        })
+                        continue
+                    if report.status == "review_required":
+                        message = "Independent verification requires human review."
+                        self._update_stage(
+                            workflow_id, stage.key, "review_required", output_json=_dump(report_data),
+                            git_after_json=_dump(after_git.__dict__), error=message,
+                        )
+                        self._set_run(workflow_id, "review_required", message)
+                        self._event(workflow_id, "workflow.verification_review_required", {
+                            "stage": stage.key, "status": report.status, "warnings": report.warnings,
+                        })
+                        return self.get(workflow_id)
+                    message = "Independent verification failed."
+                    self._update_stage(
+                        workflow_id, stage.key, "failed", output_json=_dump(report_data),
+                        git_after_json=_dump(after_git.__dict__), error=message,
+                    )
+                    self._set_run(workflow_id, "failed", message)
+                    self._event(workflow_id, "workflow.verification_failed", {
+                        "stage": stage.key, "status": report.status, "checks": len(report.checks),
+                    })
+                    return self.get(workflow_id)
+
                 task_id = stage.task_id
                 task = None
                 if task_id:
