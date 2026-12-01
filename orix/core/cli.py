@@ -932,6 +932,143 @@ def task_cancel(task_id):
 
 
 
+# --- Durable workflows and governance ---
+def _workflow_engine():
+    from orix.core.workflows import WorkflowEngine
+    return WorkflowEngine(os.getcwd(), task_engine=_task_engine())
+
+
+@cli.group(name="workflow")
+def workflow_group():
+    """Create, run, approve, inspect, and audit multi-stage workflows."""
+    pass
+
+
+@workflow_group.command(name="start")
+@click.option("--file", "definition_file", required=True, type=click.Path(exists=True, dir_okay=False, path_type=str),
+              help="JSON workflow definition containing a name and ordered stages.")
+def workflow_start(definition_file):
+    """Create a durable workflow and run it until completion or an approval gate."""
+    try:
+        with open(definition_file, "r", encoding="utf-8") as handle:
+            definition = json.load(handle)
+        engine = _workflow_engine()
+        workflow = engine.create(definition)
+        result = engine.run(workflow.id)
+    except (OSError, json.JSONDecodeError, ValueError, Exception) as exc:
+        raise click.ClickException(str(exc)) from exc
+    console.print(f"Workflow: {result.id}")
+    console.print(f"Name: {result.name}  |  Status: {result.status}")
+    if result.error:
+        console.print(f"[yellow]{result.error}[/yellow]")
+
+
+@workflow_group.command(name="run")
+@click.argument("workflow_id")
+def workflow_run(workflow_id):
+    """Continue a queued, approval-cleared, or interrupted workflow."""
+    try:
+        result = _workflow_engine().run(workflow_id)
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+    console.print(f"Workflow {result.id}: {result.status}")
+    if result.error:
+        console.print(result.error)
+
+
+@workflow_group.command(name="approve")
+@click.argument("workflow_id")
+@click.option("--stage", "stage_key", required=True, help="Stage waiting for approval.")
+@click.option("--by", "approver", required=True, help="Human approver identity recorded in the audit log.")
+def workflow_approve(workflow_id, stage_key, approver):
+    """Record a human approval and continue the workflow."""
+    try:
+        engine = _workflow_engine()
+        engine.approve(workflow_id, stage_key, approver)
+        result = engine.run(workflow_id)
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+    console.print(f"Workflow {result.id}: {result.status}")
+    if result.error:
+        console.print(result.error)
+
+
+@workflow_group.command(name="resume")
+@click.argument("workflow_id")
+def workflow_resume(workflow_id):
+    """Resume an interrupted workflow from its last persisted stage/task checkpoint."""
+    try:
+        result = _workflow_engine().run(workflow_id)
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+    console.print(f"Workflow {result.id}: {result.status}")
+    if result.error:
+        console.print(result.error)
+
+
+@workflow_group.command(name="list")
+@click.option("--limit", type=click.IntRange(min=1), default=50, show_default=True)
+def workflow_list(limit):
+    """List persisted workflow runs."""
+    try:
+        items = _workflow_engine().list(limit=limit)
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+    table = Table(title="Orix Workflows")
+    table.add_column("ID")
+    table.add_column("Name")
+    table.add_column("Status")
+    table.add_column("Updated")
+    for item in items:
+        table.add_row(item.id, item.name, item.status, item.updated_at)
+    console.print(table)
+
+
+@workflow_group.command(name="show")
+@click.argument("workflow_id")
+def workflow_show(workflow_id):
+    """Show workflow definition, Git baseline, and stage state."""
+    from dataclasses import asdict
+    try:
+        engine = _workflow_engine()
+        item = engine.get(workflow_id)
+        console.print_json(data={
+            "workflow": asdict(item),
+            "stages": [asdict(stage) for stage in engine.stages(workflow_id)],
+        })
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+
+
+@workflow_group.command(name="events")
+@click.argument("workflow_id")
+@click.option("--after", "after_id", type=click.IntRange(min=0), default=0)
+def workflow_events(workflow_id, after_id):
+    """Print the append-only workflow audit history."""
+    try:
+        events = _workflow_engine().events(workflow_id, after_id=after_id)
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+    for event in events:
+        console.print_json(data=asdict(event))
+
+
+@workflow_group.command(name="pr")
+@click.argument("workflow_id")
+@click.option("--title", required=True, help="Pull request title.")
+@click.option("--body", required=True, help="Pull request description.")
+@click.option("--base", default="main", show_default=True, help="Target branch.")
+def workflow_pr(workflow_id, title, body, base):
+    """Create a GitHub PR for a completed workflow with explicit PR permission."""
+    try:
+        url = _workflow_engine().create_pull_request(
+            workflow_id, title=title, body=body, base=base,
+        )
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+    console.print(f"Pull request created: {url}")
+
+
 @cli.command(name="verify")
 @click.argument("project", required=False, type=click.Path(exists=True, file_okay=False, path_type=str), default=".")
 @click.option("--base", "base_ref", default=None, help="Compare changes against a Git ref, for example origin/main.")
