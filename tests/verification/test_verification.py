@@ -134,7 +134,7 @@ def test_placeholder_function_requires_human_review(tmp_path, monkeypatch):
 def test_policy_can_make_optional_tools_non_blocking(tmp_path, monkeypatch):
     (tmp_path / "orix-verify.toml").write_text(
         "[verification]\\nrequire_tests = false\\nrequire_lint = false\\n"
-        "require_types = false\\nrequire_security = false\\n",
+        "require_types = false\\nrequire_security = false\\nrequire_diff_impact = false\\n",
         encoding="utf-8",
     )
     monkeypatch.setattr("orix.core.verification.importlib.util.find_spec", lambda _: None)
