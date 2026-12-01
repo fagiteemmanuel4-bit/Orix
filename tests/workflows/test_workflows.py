@@ -160,3 +160,25 @@ def test_pull_request_creation_requires_completed_workflow_and_explicit_permissi
     assert completed.status == "completed"
     with pytest.raises(WorkflowError, match="did not grant"):
         workflows.create_pull_request(workflow.id, title="Change", body="Details")
+
+
+def test_interrupted_workflow_resumes_from_existing_task_checkpoint(tmp_path):
+    attempts = []
+
+    def handler(ctx, value):
+        attempts.append(value["workflow"]["stage"])
+        ctx.checkpoint({"safe_step": 1}, label="before-retry")
+        if len(attempts) == 1:
+            raise KeyboardInterrupt()
+        return {"resumed": ctx.resume_state}
+
+    tasks, workflows = make_engines(tmp_path, handler)
+    workflow = workflows.create(definition([{"key": "implement", "agent": "worker"}]))
+    with pytest.raises(KeyboardInterrupt):
+        workflows.run(workflow.id)
+    interrupted_task = workflows.stages(workflow.id)[0].task_id
+    assert tasks.get(interrupted_task).status == "interrupted"
+    completed = workflows.run(workflow.id)
+    assert completed.status == "completed"
+    assert attempts == ["implement", "implement"]
+    assert workflows.stages(workflow.id)[0].output["resumed"] == {"safe_step": 1}
