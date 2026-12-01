@@ -7,7 +7,7 @@
 / /_/ / / / / / />  <    
 \____/_/ /_/ /_/_/|_|    
 
-⚡ UNIVERSAL DEVELOPER OS CLI PLATFORM ⚡
+ENGINEERING CONTROL PLANE
        Version 3.1.0
 ```
 
@@ -32,7 +32,7 @@ To make Orix trustworthy, all features are classified by their stability and rea
 - **Persistent Task Control Plane (`orix task`)**: SQLite-backed task lifecycle, durable inputs/outputs, structured events, explicit resume, task permissions, bounded concurrency, and a provider-neutral agent adapter contract. See [Task Engine documentation](docs/TASK_ENGINE.md).
 - **Independent Verification Engine (`orix verify`)**: Runs syntax, tests, lint, type, security, and Git diff checks with evidence-backed reports. See [Verification documentation](docs/VERIFICATION.md).
 - **Agent Evaluation Benchmark (`orix eval`)**: Five task-based benchmark scenarios with independent validators and JSON scorecards. See [Evaluation documentation](docs/EVAL.md).
-- **Release Validation Gate (`orix self-test`)**: Click-driven validation checking 100% of the active Orix sub-systems.
+- **Release Validation Gate (`orix self-test`)**: Runtime smoke checks for core subsystems, including the task engine, governed workflows, and independent verification.
 
 ### 🧪 Experimental (Subject to change)
 - **Local Coding-Agent Coordinator**: One Orix interface for locally installed Codex CLI, Claude Code, and Gemini CLI, using each agent's own sign-in with no Orix model API-key setup. See [Agent Coordinator documentation](docs/AGENT_COORDINATOR.md).
@@ -141,7 +141,7 @@ The generated projects are starter foundations, not production-ready deployments
 
 ---
 
-## 🧪 Development & Testing
+## Beta readiness\n\nOrix is preparing for a public beta. Review the [beta readiness guide](docs/BETA_READINESS.md) for supported environments, installation paths, security boundaries, known limitations, and the release checklist. Do not treat a successful workflow run as proof of code correctness; include an `orix.verify` stage or run `orix verify` separately.\n\n## 🧪 Development & Testing
 
 Orix prioritizes rigorous automated verification. Run the full test suite across the task engine, indexer, toolbox, doctor, agent, and security boundaries:
 
