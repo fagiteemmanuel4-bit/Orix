@@ -329,7 +329,7 @@ class WorkflowEngine:
         stages = self._validate_definition(definition, self.policy["max_stages"])
         name = str(definition["name"]).strip()
         for stage in stages:
-            if self.policy["allowed_agents"] and stage["agent"] not in self.policy["allowed_agents"]:
+            if self.policy["allowed_agents"] and stage["agent"] != "orix.verify" and stage["agent"] not in self.policy["allowed_agents"]:
                 raise WorkflowError(f"Policy does not allow agent '{stage['agent']}'.")
             if stage["agent"] != "orix.verify":
                 self.task_engine.registry.get(stage["agent"])
