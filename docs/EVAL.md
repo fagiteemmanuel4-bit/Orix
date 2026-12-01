@@ -1,4 +1,4 @@
-# Orix Agent Evaluation
+# Orix Agent Evaluation Benchmark\n\nFor general repository verification, use [the independent verification engine](VERIFICATION.md) with `orix verify`. `orix eval` remains a five-scenario benchmark for Orix agent task performance; it is not a substitute for verifying arbitrary project changes.
 
 `orix eval` runs a small task-based benchmark against the currently configured Orix agent.
 
