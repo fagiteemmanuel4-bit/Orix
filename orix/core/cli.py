@@ -931,5 +931,53 @@ def task_cancel(task_id):
     console.print(f"Task {item.id}: {item.status}")
 
 
+
+@cli.command(name="verify")
+@click.argument("project", required=False, type=click.Path(exists=True, file_okay=False, path_type=str), default=".")
+@click.option("--base", "base_ref", default=None, help="Compare changes against a Git ref, for example origin/main.")
+@click.option("--timeout", "timeout_seconds", type=click.IntRange(min=1, max=14400), default=600, show_default=True)
+@click.option("--json", "json_output", is_flag=True, help="Print the versioned machine-readable verification report.")
+@click.option("--output", "output_path", type=click.Path(dir_okay=False, path_type=str), default=None, help="Write the JSON report to this file.")
+@click.option("--policy", "policy_file", type=click.Path(exists=True, dir_okay=False, path_type=str), default=None, help="TOML verification policy file.")
+@click.option("--baseline", "baseline_report", type=click.Path(exists=True, dir_okay=False, path_type=str), default=None, help="Previous JSON report for regression comparison.")
+def verify_command(project, base_ref, timeout_seconds, json_output, output_path, policy_file, baseline_report):
+    """Independently verify project syntax, tests, quality, security, and diff impact."""
+    from orix.core.verification import VerificationEngine, VerificationError, write_report
+
+    try:
+        report = VerificationEngine().verify(
+            project,
+            base_ref=base_ref,
+            timeout_seconds=timeout_seconds,
+            policy_file=policy_file,
+            baseline_report=baseline_report,
+        )
+        if output_path:
+            saved = write_report(report, output_path)
+            if not json_output:
+                console.print(f"Report written to: {saved}")
+    except (VerificationError, OSError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    if json_output:
+        console.print_json(data=report.to_dict())
+    else:
+        table = Table(title="Orix Independent Verification")
+        table.add_column("Check")
+        table.add_column("Status")
+        table.add_column("Duration", justify="right")
+        table.add_column("Evidence")
+        for item in report.checks:
+            style = "green" if item.status == "passed" else "red" if item.status in {"failed", "error"} else "yellow"
+            table.add_row(item.name, f"[{style}]{item.status}[/{style}]", f"{item.duration_seconds:.2f}s", item.summary)
+        console.print(table)
+        console.print(f"Overall: {report.status}")
+        for warning in report.warnings:
+            console.print(f"[yellow]Review:[/yellow] {warning}")
+
+    if report.status != "verified":
+        raise click.exceptions.Exit(1)
+
+
 if __name__ == "__main__":
     cli()

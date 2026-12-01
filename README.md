@@ -30,7 +30,7 @@ To make Orix trustworthy, all features are classified by their stability and rea
 - **Code Explain Analyzer (`orix explain`)**: Statically parses directory layouts or source file components, imports, and risks.
 - **Model-Agnostic Providers**: Pluggable support for OpenAI, Anthropic, Gemini, OpenRouter, and local Ollama interfaces.
 - **Persistent Task Control Plane (`orix task`)**: SQLite-backed task lifecycle, durable inputs/outputs, structured events, explicit resume, task permissions, bounded concurrency, and a provider-neutral agent adapter contract. See [Task Engine documentation](docs/TASK_ENGINE.md).
-- **Behavior-Verified Agent Evaluation (`orix eval`)**: Five task-based benchmarks with independent validators, truthful pass/fail/error outcomes, and JSON scorecards. See [Evaluation documentation](docs/EVAL.md).
+- **Independent Verification Engine (`orix verify`)**: Runs syntax, tests, lint, type, security, and Git diff checks with evidence-backed reports. See [Verification documentation](docs/VERIFICATION.md).\n- **Agent Evaluation Benchmark (`orix eval`)**: Five task-based benchmark scenarios with independent validators and JSON scorecards. See [Evaluation documentation](docs/EVAL.md).
 - **Release Validation Gate (`orix self-test`)**: Click-driven validation checking 100% of the active Orix sub-systems.
 
 ### 🧪 Experimental (Subject to change)
@@ -52,7 +52,7 @@ orix/
 │   ├── ai_providers.py    # Model-agnostic AI provider abstractions
 │   ├── doctor.py          # Evidence-driven workspace diagnostics
 │   ├── explain.py         # Static code structure and execution flow analyst
-│   ├── eval.py            # Agent performance sandboxed scorecard evaluation
+│   ├── eval.py            # Agent performance benchmark scorecards\n│   ├── verification.py    # Independent repository verification and evidence reports
 │   ├── indexer.py         # AST syntax and module imports analyzer
 │   ├── keyword_store.py   # Truthful local workspace keyword database (was SimpleVectorStore)
 │   ├── orchestrator.py    # Wires plugins + renderer together, drives generation
@@ -71,7 +71,7 @@ orix/
 ```bash
 git clone https://github.com/fagiteemmanuel4-bit/Orix.git
 cd Orix
-pip install -e .
+pip install -e ".[verify]"
 ```
 
 Requires Python 3.10+.
@@ -95,7 +95,10 @@ orix doctor
 # Graph file structure and explain flow
 orix explain orix/core/cli.py
 
-# Run behavior-verified agent evaluation scorecard
+# Independently verify project changes
+orix verify . --base origin/main
+
+# Run behavior-verified agent evaluation benchmark
 orix eval
 
 # List local Ollama and configured cloud model statuses
