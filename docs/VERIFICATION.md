@@ -53,6 +53,7 @@ require_tests = true
 require_lint = true
 require_types = true
 require_security = true
+require_diff_impact = true
 require_api_contracts = false
 require_test_changes_for_source_changes = true
 ```
