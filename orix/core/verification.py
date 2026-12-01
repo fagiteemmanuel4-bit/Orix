@@ -189,8 +189,11 @@ def _placeholder_findings(root: Path, changed_files: list[str]) -> list[str]:
                 len(body) == 1 and (
                     isinstance(body[0], ast.Pass)
                     or isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and body[0].value.value is Ellipsis
-                    or isinstance(body[0], ast.Raise) and isinstance(body[0].exc, ast.Call)
-                    and isinstance(body[0].exc.func, ast.Name) and body[0].exc.func.id == "NotImplementedError"
+                    or isinstance(body[0], ast.Raise) and (
+                        isinstance(body[0].exc, ast.Name) and body[0].exc.id == "NotImplementedError"
+                        or isinstance(body[0].exc, ast.Call)
+                        and isinstance(body[0].exc.func, ast.Name) and body[0].exc.func.id == "NotImplementedError"
+                    )
                 )
             )
             if stub:
