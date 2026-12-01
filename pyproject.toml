@@ -21,12 +21,6 @@ classifiers = [
     "Topic :: Software Development :: Build Tools",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
-
-[project.urls]
-Homepage = "https://github.com/fagiteemmanuel4-bit/Orix"
-Repository = "https://github.com/fagiteemmanuel4-bit/Orix"
-Issues = "https://github.com/fagiteemmanuel4-bit/Orix/issues"
-Changelog = "https://github.com/fagiteemmanuel4-bit/Orix/blob/main/CHANGELOG.md"
 dependencies = [
     "click>=8.0.0",
     "rich>=12.0.0",
@@ -47,6 +41,12 @@ release = ["build>=1.2.1", "twine>=5.1"]
 
 [project.scripts]
 orix = "orix.core.cli:cli"
+
+[project.urls]
+Homepage = "https://github.com/fagiteemmanuel4-bit/Orix"
+Repository = "https://github.com/fagiteemmanuel4-bit/Orix"
+Issues = "https://github.com/fagiteemmanuel4-bit/Orix/issues"
+Changelog = "https://github.com/fagiteemmanuel4-bit/Orix/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 include = ["orix*"]
