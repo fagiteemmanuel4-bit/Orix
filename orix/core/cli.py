@@ -955,7 +955,7 @@ def workflow_start(definition_file):
         engine = _workflow_engine()
         workflow = engine.create(definition)
         result = engine.run(workflow.id)
-    except (OSError, json.JSONDecodeError, ValueError, Exception) as exc:
+    except Exception as exc:
         raise click.ClickException(str(exc)) from exc
     console.print(f"Workflow: {result.id}")
     console.print(f"Name: {result.name}  |  Status: {result.status}")
