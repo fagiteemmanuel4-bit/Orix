@@ -123,7 +123,7 @@ def test_invalid_project_and_timeout_are_rejected(tmp_path):
 
 def test_placeholder_function_requires_human_review(tmp_path, monkeypatch):
     source = tmp_path / "module.py"
-    source.write_text("def unfinished():\\n    raise NotImplementedError\\n", encoding="utf-8")
+    source.write_text("def unfinished():\n    raise NotImplementedError\n", encoding="utf-8")
     monkeypatch.setattr("orix.core.verification.shutil.which", lambda _: None)
     report = VerificationEngine().verify(tmp_path)
     check = next(item for item in report.checks if item.name == "implementation_completeness")
@@ -133,8 +133,8 @@ def test_placeholder_function_requires_human_review(tmp_path, monkeypatch):
 
 def test_policy_can_make_optional_tools_non_blocking(tmp_path, monkeypatch):
     (tmp_path / "orix-verify.toml").write_text(
-        "[verification]\\nrequire_tests = false\\nrequire_lint = false\\n"
-        "require_types = false\\nrequire_security = false\\nrequire_diff_impact = false\\n",
+        "[verification]\nrequire_tests = false\nrequire_lint = false\n"
+        "require_types = false\nrequire_security = false\nrequire_diff_impact = false\n",
         encoding="utf-8",
     )
     monkeypatch.setattr("orix.core.verification.importlib.util.find_spec", lambda _: None)
@@ -144,7 +144,7 @@ def test_policy_can_make_optional_tools_non_blocking(tmp_path, monkeypatch):
 
 
 def test_baseline_comparison_detects_new_failure(tmp_path, monkeypatch):
-    (tmp_path / "test_sample.py").write_text("def test_ok(): pass\\n", encoding="utf-8")
+    (tmp_path / "test_sample.py").write_text("def test_ok(): pass\n", encoding="utf-8")
     monkeypatch.setattr("orix.core.verification.importlib.util.find_spec", lambda name: object() if name == "pytest" else None)
     monkeypatch.setattr("orix.core.verification.shutil.which", lambda _: None)
     monkeypatch.setattr("orix.core.verification._run", lambda *args: (1, "new test failure"))
@@ -157,7 +157,7 @@ def test_baseline_comparison_detects_new_failure(tmp_path, monkeypatch):
 
 
 def test_policy_rejects_unknown_keys(tmp_path):
-    (tmp_path / "orix-verify.toml").write_text("[verification]\\nmade_up = true\\n", encoding="utf-8")
+    (tmp_path / "orix-verify.toml").write_text("[verification]\nmade_up = true\n", encoding="utf-8")
     with pytest.raises(VerificationError, match="Unknown verification policy"):
         VerificationEngine().verify(tmp_path)
 
@@ -167,8 +167,8 @@ def test_verify_cli_emits_clean_json_and_writes_report(tmp_path, monkeypatch):
     from orix.core.cli import cli
 
     (tmp_path / "orix-verify.toml").write_text(
-        "[verification]\\nrequire_tests = false\\nrequire_lint = false\\n"
-        "require_types = false\\nrequire_security = false\\n",
+        "[verification]\nrequire_tests = false\nrequire_lint = false\n"
+        "require_types = false\nrequire_security = false\n",
         encoding="utf-8",
     )
     monkeypatch.setattr("orix.core.verification.importlib.util.find_spec", lambda _: None)
