@@ -13,6 +13,7 @@ from orix.core.orchestrator import Orchestrator
 from orix.core.plugin_manager import PluginManager
 from orix.core.scaffolding import SUPPORTED_DATABASES, SUPPORTED_FRAMEWORKS, scaffold_project
 from orix.core.ui import TUI, console
+from orix.version import __version__
 
 # Path to the current directory where the package is installed
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -21,7 +22,7 @@ PLUGINS_DIR = os.path.join(BASE_DIR, "plugins")
 
 @click.group(invoke_without_command=True)
 @click.option("--config", is_flag=True, help="Open interactive config editor and exit.")
-@click.version_option(version="3.1.0", prog_name="orix")
+@click.version_option(version=__version__, prog_name="orix")
 @click.pass_context
 def cli(ctx, config):
     """Orix: a modular developer environment and engineering CLI."""
