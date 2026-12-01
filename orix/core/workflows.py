@@ -6,16 +6,17 @@ import os
 import shutil
 import sqlite3
 import subprocess
+import uuid
+
 try:
     import tomllib
 except ModuleNotFoundError:  # Python 3.10
     import tomli as tomllib
-import uuid
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Optional
+from typing import Any, Mapping, Optional
 
 from orix.core.task_engine import TaskEngine, TaskError
 
@@ -245,7 +246,7 @@ class WorkflowEngine:
             except (OSError, subprocess.TimeoutExpired):
                 return 1, ""
             return proc.returncode, proc.stdout.strip()
-        code, root = run("rev-parse", "--show-toplevel")
+        code, _root = run("rev-parse", "--show-toplevel")
         if code:
             return GitSnapshot(False)
         code_branch, branch = run("branch", "--show-current")
@@ -458,7 +459,7 @@ class WorkflowEngine:
         allowed = {"task_id", "output_json", "error", "git_before_json", "git_after_json"}
         if set(fields) - allowed:
             raise ValueError("Unsupported workflow stage update field.")
-        assignments = ["status=?"] + [f"{field}=?" for field in fields] 
+        assignments = ["status=?"] + [f"{field}=?" for field in fields]
         values = [status, *fields.values(), workflow_id, key]
         with closing(self._connect()) as db:
             db.execute(
