@@ -18,7 +18,7 @@ from orix.core.task_engine import TaskEngine, TaskError
 
 DEFAULT_POLICY = {
     "allowed_agents": [],
-    "require_git": True,
+    "require_git": False,
     "require_clean_worktree": False,
     "approval_permissions": [
         "workspace.write",
@@ -450,6 +450,7 @@ class WorkflowEngine:
             self._event(workflow_id, "workflow.started", {"resume": workflow.status == "interrupted"})
             stages = self.stages(workflow_id)
             outputs = {stage.key: stage.output for stage in stages if stage.status == "completed"}
+            stage_definitions = {item["key"]: item for item in workflow.definition["stages"]}
             for stage in stages:
                 if stage.status == "completed":
                     continue
@@ -486,7 +487,8 @@ class WorkflowEngine:
                     }
                     task = self.task_engine.submit(
                         stage.agent, task_input, permissions=stage.permissions,
-                        max_attempts=3, concurrency_key=f"workflow:{self.workspace}",
+                        max_attempts=stage_definitions[stage.key].get("max_attempts", 3),
+                        concurrency_key=f"workflow:{self.workspace}",
                     )
                     self._update_stage(workflow_id, stage.key, "running", task_id=task.id)
                 result = self.task_engine.run_task(task.id)
