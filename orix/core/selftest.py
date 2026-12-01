@@ -251,9 +251,9 @@ class OrixSelfTest:
         try:
             policy = Path(temp_dir) / "self-test-verification.toml"
             policy.write_text(
-                "[verification]\\nrequire_tests = false\\nrequire_lint = false\\n"
-                "require_types = false\\nrequire_security = false\\n"
-                "require_diff_impact = false\\nrequire_api_contracts = false\\n",
+                "[verification]\nrequire_tests = false\nrequire_lint = false\n"
+                "require_types = false\nrequire_security = false\n"
+                "require_diff_impact = false\nrequire_api_contracts = false\n",
                 encoding="utf-8",
             )
             report = VerificationEngine().verify(temp_dir, policy_file=policy)
