@@ -1045,6 +1045,7 @@ def workflow_show(workflow_id):
 @click.option("--after", "after_id", type=click.IntRange(min=0), default=0)
 def workflow_events(workflow_id, after_id):
     """Print the append-only workflow audit history."""
+    from dataclasses import asdict
     try:
         events = _workflow_engine().events(workflow_id, after_id=after_id)
     except Exception as exc:
