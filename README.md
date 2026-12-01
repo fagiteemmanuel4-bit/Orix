@@ -11,9 +11,9 @@ ENGINEERING CONTROL PLANE
        Version 3.1.0
 ```
 
-**Orix** is an extensible developer environment CLI and model-agnostic AI-native engineering assistant. It decouples app scaffolding, local workspace diagnostics, system blueprinting, and multi-stage generation from underlying model instances.
+**Orix** is a provider-neutral engineering control plane for coordinating coding agents and independently verifying the software they produce. It gives engineering teams a durable task layer, governed multi-stage workflows, local agent integrations, and evidence-backed repository verification — without requiring users to replace their preferred coding agent or supply an Orix model API key.
 
-Orix is built for engineers and AI agents. It integrates interactive prompting, automated testing, structural verification, and explicit permission boundaries.
+Orix is a CLI-first engineering tool, not another coding model or visual IDE. Agent execution and workflow governance are experimental in this beta; independent verification is Python-first, and local execution is not an OS security sandbox. Read the [beta readiness and limitations guide](docs/BETA_READINESS.md) before using Orix on important repositories.
 
 ---
 
@@ -114,7 +114,13 @@ orix task submit my-agent --input '{"prompt":"Inspect the API"}' --permission wo
 orix task dispatch
 orix task list
 
-# Run full sub-system diagnostics release gate
+# Discover locally installed coding agents
+orix agents list
+
+# Inspect governed workflow commands
+orix workflow --help
+
+# Run full subsystem diagnostics release gate
 orix self-test
 ```
 
