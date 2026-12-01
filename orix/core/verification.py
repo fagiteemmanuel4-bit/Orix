@@ -335,7 +335,7 @@ class VerificationEngine:
             try:
                 root_code, root_output = _run([git, "rev-parse", "--show-toplevel"], root, 10)
                 if root_code != 0:
-                    checks.append(_check("diff_impact", "skipped", True, check_started,
+                    checks.append(_check("diff_impact", "skipped", policy.require_diff_impact, check_started,
                         "Project is not inside a Git repository; diff impact could not be inspected.", output=root_output))
                 else:
                     commands = [[git, "diff", "--name-only", "HEAD"], [git, "diff", "--cached", "--name-only"]]
