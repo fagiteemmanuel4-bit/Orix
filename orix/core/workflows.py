@@ -22,10 +22,14 @@ DEFAULT_POLICY = {
     "require_clean_worktree": False,
     "approval_permissions": [
         "workspace.write",
+        "workspace.delete",
         "shell.execute",
+        "network.access",
+        "git.commit",
         "git.push",
         "github.pull_request.create",
         "deploy.production",
+        "admin",
     ],
     "max_stages": 20,
 }
