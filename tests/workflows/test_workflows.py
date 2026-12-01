@@ -191,10 +191,10 @@ def test_project_policy_can_require_git_and_a_clean_worktree(tmp_path):
     tasks, _ = make_engines(tmp_path)
     policy = tmp_path / "strict-workflow.toml"
     policy.write_text(
-        '[workflow]\\nrequire_git = true\\nrequire_clean_worktree = true\\n',
+        '[workflow]\nrequire_git = true\nrequire_clean_worktree = true\n',
         encoding="utf-8",
     )
-    (tmp_path / "README.md").write_text("uncommitted change\\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text("uncommitted change\n", encoding="utf-8")
     strict = WorkflowEngine(tmp_path, task_engine=tasks, policy_file=policy)
     with pytest.raises(WorkflowError, match="clean Git working tree"):
         strict.create(definition([{"key": "inspect", "agent": "worker"}]))
