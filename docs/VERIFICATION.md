@@ -33,10 +33,10 @@ orix verify ./path/to/project
 orix verify . --base origin/main
 orix verify . --json
 orix verify . --output .orix/verification.json
-orix verify . --timeout 900
+orix verify . --timeout 900\norix verify . --baseline .orix/previous-report.json\norix verify . --policy orix-verify.toml
 ```
 
-The command exits 0 only for `verified`, and non-zero for `failed` or `review_required`. JSON output is suitable for CI integration.
+The command exits 0 only for `verified`, and non-zero for `failed` or `review_required`. JSON output is suitable for CI integration. Use `--baseline` with a previous report to detect checks that previously passed and now fail. Use `--policy` or the auto-discovered `.orix/verification.toml` / `orix-verify.toml` to control required checks.\n\nExample policy:\n\n```toml\n[verification]\nrequire_tests = true\nrequire_lint = true\nrequire_types = true\nrequire_security = true\nrequire_api_contracts = false\nrequire_test_changes_for_source_changes = true\n```\n\nOpenAPI files named `openapi.json`, `openapi.yaml`, or `openapi.yml` are validated when `openapi-spec-validator` is installed. Test suites provide runtime/API behavior evidence; a schema file alone does not prove runtime behavior.
 
 ## Safety boundary
 
