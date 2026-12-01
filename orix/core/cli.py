@@ -950,7 +950,7 @@ def verify_command(project, base_ref, timeout_seconds, json_output, output_path,
         )
         if output_path:
             saved = write_report(report, output_path)
-            console.print(f"Report written to: {saved}")
+            if not json_output:\n                console.print(f"Report written to: {saved}")
     except (VerificationError, OSError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
 
