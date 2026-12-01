@@ -1,6 +1,6 @@
 [project]
 name = "orix"
-version = "3.1.0"
+dynamic = ["version"]
 description = "A provider-neutral engineering control plane for coordinating coding agents and independently verifying software changes."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -46,6 +46,9 @@ Homepage = "https://github.com/fagiteemmanuel4-bit/Orix"
 Repository = "https://github.com/fagiteemmanuel4-bit/Orix"
 Issues = "https://github.com/fagiteemmanuel4-bit/Orix/issues"
 Changelog = "https://github.com/fagiteemmanuel4-bit/Orix/blob/main/CHANGELOG.md"
+
+[tool.setuptools.dynamic]
+version = { attr = "orix.version.__version__" }
 
 [tool.setuptools.packages.find]
 include = ["orix*"]
