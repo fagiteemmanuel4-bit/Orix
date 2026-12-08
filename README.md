@@ -7,13 +7,13 @@
 / /_/ / / / / / />  <    
 \____/_/ /_/ /_/_/|_|    
 
-⚡ UNIVERSAL DEVELOPER OS CLI PLATFORM ⚡
+ENGINEERING CONTROL PLANE
        Version 3.1.0
 ```
 
-**Orix** is an extensible developer environment CLI and model-agnostic AI-native engineering assistant. It decouples app scaffolding, local workspace diagnostics, system blueprinting, and multi-stage generation from underlying model instances.
+**Orix** is a provider-neutral engineering control plane for coordinating coding agents and independently verifying the software they produce. It gives engineering teams a durable task layer, governed multi-stage workflows, local agent integrations, and evidence-backed repository verification — without requiring users to replace their preferred coding agent or supply an Orix model API key.
 
-Orix is built for engineers and AI agents. It integrates interactive prompting, automated testing, structural verification, and explicit permission boundaries.
+Orix is a CLI-first engineering tool, not another coding model or visual IDE. Agent execution and workflow governance are experimental in this beta; independent verification is Python-first, and local execution is not an OS security sandbox. Read the [beta readiness and limitations guide](docs/BETA_READINESS.md) before using Orix on important repositories.
 
 ---
 
@@ -21,7 +21,7 @@ Orix is built for engineers and AI agents. It integrates interactive prompting, 
 
 To make Orix trustworthy, all features are classified by their stability and readiness below:
 
-### ✅ Stable (Actually Works)
+### Stable foundations
 - **Plugin Loading & Discovery**: Auto-discovery of custom plugins and frameworks at runtime.
 - **System Architecture Specifier (`orix architect`)**: Designs system spec blueprints under `.orix/` (`architecture.yaml`, `plan.yaml`, and `decisions.md`).
 - **Resumable Scaffold Workflow (`orix forge`)**: Coordinates a multi-stage project generation loop with resumption capabilities (`.orix/forge_checkpoint.json`).
@@ -32,7 +32,7 @@ To make Orix trustworthy, all features are classified by their stability and rea
 - **Persistent Task Control Plane (`orix task`)**: SQLite-backed task lifecycle, durable inputs/outputs, structured events, explicit resume, task permissions, bounded concurrency, and a provider-neutral agent adapter contract. See [Task Engine documentation](docs/TASK_ENGINE.md).
 - **Independent Verification Engine (`orix verify`)**: Runs syntax, tests, lint, type, security, and Git diff checks with evidence-backed reports. See [Verification documentation](docs/VERIFICATION.md).
 - **Agent Evaluation Benchmark (`orix eval`)**: Five task-based benchmark scenarios with independent validators and JSON scorecards. See [Evaluation documentation](docs/EVAL.md).
-- **Release Validation Gate (`orix self-test`)**: Click-driven validation checking 100% of the active Orix sub-systems.
+- **Release Validation Gate (`orix self-test`)**: Runtime smoke checks for core subsystems, including the task engine, governed workflows, and independent verification.
 
 ### 🧪 Experimental (Subject to change)
 - **Local Coding-Agent Coordinator**: One Orix interface for locally installed Codex CLI, Claude Code, and Gemini CLI, using each agent's own sign-in with no Orix model API-key setup. See [Agent Coordinator documentation](docs/AGENT_COORDINATOR.md).
@@ -114,7 +114,13 @@ orix task submit my-agent --input '{"prompt":"Inspect the API"}' --permission wo
 orix task dispatch
 orix task list
 
-# Run full sub-system diagnostics release gate
+# Discover locally installed coding agents
+orix agents list
+
+# Inspect governed workflow commands
+orix workflow --help
+
+# Run full subsystem diagnostics release gate
 orix self-test
 ```
 
@@ -140,6 +146,10 @@ orix scaffold mobile-client --framework flutter
 The generated projects are starter foundations, not production-ready deployments. Authentication is intentionally not generated as a fake hard-coded login; configure a real identity provider and production secrets before shipping.
 
 ---
+
+## Beta readiness
+
+Orix is preparing for a public beta. Review the [beta readiness guide](docs/BETA_READINESS.md) for supported environments, installation paths, security boundaries, known limitations, and the release checklist. Do not treat a successful workflow run as proof of code correctness; include an `orix.verify` stage or run `orix verify` separately.
 
 ## 🧪 Development & Testing
 

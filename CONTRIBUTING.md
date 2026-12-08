@@ -1,39 +1,55 @@
-# Contributing to Orix X
+# Contributing to Orix
 
-We are thrilled that you are interested in contributing to Orix X! Whether you are writing code, designing templates, reporting bugs, or improving documentation, your support is vital to making Orix X the premier universal scaffolding tool.
+Thanks for helping improve Orix. Orix is a CLI-first engineering control plane for coordinating coding agents and independently verifying software changes.
 
----
+## Before opening an issue
 
-## Code of Conduct
+- Search existing issues and pull requests for duplicates.
+- Include the Orix version, Python version, operating system, exact command, and a minimal reproduction.
+- Remove credentials, access tokens, personal paths, private source code, and customer data from logs.
+- Report security vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 
-By participating in this project, you agree to abide by our [Code of Conduct](CODE_OF_CONDUCT.md). Please report any violations or unacceptable behavior to `security@kryonara.com`.
+## Development setup
 
----
+Orix supports Python 3.10 and newer. The current CI matrix tests Python 3.10, 3.11, and 3.12 on Ubuntu.
 
-## How to Contribute
+```bash
+git clone https://github.com/fagiteemmanuel4-bit/Orix.git
+cd Orix
+python -m venv .venv
+# Activate the environment for your shell.
+python -m pip install --upgrade pip
+pip install -e ".[verify,release]"
+```
 
-### 1. Reporting Bugs & Suggesting Features
-- Please search open issues before creating a new one to ensure it hasn't already been reported.
-- Use our issue templates to provide clear instructions for reproduction, logs, or detailed feature designs.
+## Before submitting a pull request
 
-### 2. Developing Plugins or Templates
-- Create a new plugin inside `orix/plugins/` extending `FrameworkPlugin`.
-- Create the matching templates directory under `orix/templates/<plugin_name>/`.
-- Test your templates with variable replacements and conditional structures to ensure robust rendering.
+Run the test suite and package checks:
 
-### 3. Submitting Pull Requests
-- Fork the repository and create your branch from `main`.
-- Install dependencies and development packages: `pip install -e .[dev]`
-- Write tests in `tests/` covering your changes.
-- Ensure all tests pass: `pytest`
-- Use the validation script in `/home/jules/self_created_tools/validate_orix.py` if available to quickly run checks.
-- Keep your commits atomic, and use clear, descriptive commit messages.
+```bash
+pytest
+orix self-test
+python -m build
+twine check dist/*
+```
 
----
+For changes to verification, workflow governance, task execution, or agent adapters, add focused tests for success paths, failures, permission boundaries, and resume behavior. Update the relevant documentation and clearly state any limitation that remains.
 
-## Development Guidelines
+## Pull request expectations
 
-- We maintain strong typing where possible. Use type annotations on all new functions.
-- Keep dependency count minimal to preserve rapid load times.
-- Avoid modifying core orchestrator files unless designing wide plugin SDK features.
-- If you change files in `orix/templates`, ensure no hardcoded environment values are included directly.
+- Create a focused branch from `main`.
+- Keep changes scoped to the issue and avoid unrelated refactors.
+- Preserve provider-neutral agent integration; do not require an Orix model API key unless the feature explicitly changes that product decision.
+- Do not claim a feature is secure, sandboxed, or independently verified unless the implementation and tests prove that exact claim.
+- Include test evidence and disclose checks you could not run.
+- Do not merge or publish a release without maintainer approval.
+
+## Project architecture
+
+- `orix/core/task_engine.py`: persistent tasks, lifecycle, events, permissions, and agent adapters.
+- `orix/core/agent_coordinator.py`: local coding-agent CLI integrations.
+- `orix/core/workflows.py`: durable multi-stage workflows and approval gates.
+- `orix/core/verification.py`: independent repository verification and evidence reports.
+- `orix/core/cli.py`: user-facing CLI commands.
+
+See [Beta Readiness](docs/BETA_READINESS.md) for supported scope and known limitations.

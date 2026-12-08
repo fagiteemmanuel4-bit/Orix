@@ -1,16 +1,24 @@
+# Changelog
+
+All notable changes to Orix will be documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [Unreleased]
 
+### Added
+- Persistent provider-neutral task control plane with SQLite lifecycle, checkpoints, structured events, and local agent adapters.
+- Independent Python-first repository verification with evidence reports, policy configuration, and regression comparison.
+- Governed multi-stage workflows with dependency ordering, human approval gates, Git awareness, and optional explicit GitHub PR creation.
+- First-class independent verification workflow stages and public package exports for workflow and verification APIs.
+- Distribution build and installed-wheel smoke tests in CI, plus beta readiness and security documentation.
+
+### Changed
+- Repositioned Orix as a CLI-first engineering control plane for coding-agent coordination and independent verification.
+- Centralized the package version and aligned project metadata, CLI output, and distribution versioning.
+- Updated contributor guidance, feature status, and security policy to reflect actual implementation boundaries.
+
 ### Fixed
-- Rebuilt `orix eval` around five task-based benchmarks with independent validators.
-- Removed permissive completion checks that treated marker text, unchanged files, or unverified scans as success.
-- Added structured statuses, per-task duration, evidence notes, JSON output, and non-zero exit status for failed evaluations.
-- Added regression tests and documented evaluation behavior and safety limitations.
-
-# Changelog\n\n## Unreleased\n- Added built-in Django, FastAPI, React, Next.js, and Flutter scaffolding with database and Docker options.\n- Added validation and overwrite protection to generated project creation.\n\n# Changelog
-
-All notable changes to Orix X will be documented in this file.
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+- Corrected package dependency and optional-extra metadata for reproducible builds.
+- Corrected security documentation that previously overstated process isolation and sandbox guarantees.
 
 ---
 

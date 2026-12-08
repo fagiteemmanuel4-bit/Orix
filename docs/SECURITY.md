@@ -1,27 +1,41 @@
-# Orix Security, Hardening & Permission Model
+# Orix Security Model
 
-Orix CLI is engineered as a secure, sandboxed Developer OS CLI platform. It enforces a strict, multi-tiered security boundary to guarantee that untrusted AI outputs, malformed shell commands, or third-party templates cannot compromise the developer's system host.
+This document describes the security boundaries Orix actually provides. Orix is a local engineering CLI, not a security product, container runtime, or hardened operating-system sandbox.
 
----
+## Threat model
 
-## 🛡️ Core Hardening Defenses
+Orix may coordinate local coding agents, run repository tests and analysis tools, read or write workspace files, and persist task/workflow data. Treat repository content, agent output, generated commands, third-party plugins, and test code as untrusted unless reviewed.
 
-### 1. Unified Permission Tiers
-All toolbox operations mapped inside Orix reside under one of four explicit security permission tiers:
-- **`READ_ONLY`**: Includes reading files, directory listing, index matching, and symbol/reference searching. (Approved automatically in standard runtime profiles).
-- **`SAFE`**: Execution of read-only static validations, such as linter verification (`run_linter`, `run_formatter`), package manifest validation (`run_build`), and test suite verification (`run_test`).
-- **`INTERACTIVE`**: File system writes, file modifications, or file deletions. Forces runtime user confirmation prompts when in `INTERACTIVE` permission levels.
-- **`FULL`**: High-risk activities, such as executing ad-hoc shell commands (`run_shell`) or custom package dependency installations. Never allowed implicitly without explicit user approval.
+The operator is responsible for choosing the workspace, granting permissions, installing trusted agent CLIs, and isolating untrusted execution.
 
-### 2. Path Traversal & Workspace Boundary Isolation
-- **Strict Resolution**: All operations resolving paths (`read_file`, `write_file`, `edit_file`, `delete_file`) route through `WorkspaceToolbox.resolve_path()`. This resolves paths fully (`Path.resolve()`), stripping any nested symlinks, absolute parameters, or parent relative path elements (`../`).
-- **Ancestor Checks**: Any path resolving outside the workspace root is rejected instantly, raising a `ValueError`. This protects system directories (e.g., `/etc/passwd` or system files) from arbitrary reading or overwriting.
+## Application-level controls
 
-### 3. User Secrets & API Keys Protection
-- **No Private Credentials Committed**: Orix never requires storing central developer keys. It relies entirely on standard user-level env keys (such as `OPENAI_API_KEY` or local Ollama endpoints).
-- **Sensitive Key Cleansing**: Before writing project memory cache or prompt caches, the `LocalMemoryStore` actively scrubs any dictionary fields or strings matching keys like `api_key`, `password`, `token`, or `credentials`.
-- **Automated Secrets Scanning**: An active regression test suite (`tests/security/test_leakage.py`) runs static scans across all source, spec, and memory files to guarantee no accidental key assignments get committed.
+- **Workspace path checks:** Workspace toolbox operations resolve paths and reject paths that escape the configured workspace root. This boundary applies to operations routed through the toolbox; it does not constrain arbitrary code executed by a local agent or subprocess.
+- **Explicit task permissions:** Task adapters receive explicit permission grants and can call `TaskContext.require()` before using a capability. These are application-level checks, not OS access controls.
+- **Workflow approval gates:** Workflow stages requesting configured sensitive permissions pause for an operator approval. The approver string is an audit label, not an authenticated identity or cryptographic signature.
+- **Subprocess invocation:** Verification commands are invoked with argument arrays and `shell=False`, bounded output, and timeouts. This reduces shell-injection risk and runaway duration, but does not sandbox the process.
+- **Local persistence:** Task and workflow state is stored in a local SQLite database under `.orix/`. The event journal is an application audit log, not a tamper-proof ledger. The database is not encrypted by Orix.
+- **Credential handling:** Orix's local coding-agent adapters use the agent CLI's own sign-in and do not ask users to paste provider API keys into Orix. Users remain responsible for protecting the agent CLI's credential store and environment variables.
 
-### 4. Malformed Response & Failure Isolation
-- **Schema Validation**: Model-generated structured payloads (e.g., JSON requirements or tool calls) are validated against exact schemas. Malformed structural outputs are rejected rather than parsed blindly.
-- **Subprocess Isolation**: All subprocess commands executed via the Toolbox run with `shell=False` to prevent shell injection vulnerabilities.
+## Important limitations
+
+1. **No OS sandbox:** Agent CLIs, test suites, plugins, and verification subprocesses execute with the privileges of the Orix process. A permission grant or timeout does not prevent filesystem, network, or process access outside the project.
+2. **Untrusted tests can be dangerous:** Running `orix verify` may execute project tests and tools. Do not verify an untrusted repository on a host with sensitive credentials.
+3. **No authenticated approval identity:** A workflow approval records the supplied operator label and timestamp. Orix does not authenticate the person entering that label.
+4. **No encrypted audit store:** Local SQLite task/workflow records are not encrypted and can be modified by a user with filesystem access.
+5. **No distributed trust boundary:** Workflow coordination and persistence are local to the workspace. There is no remote worker isolation, centralized identity provider, or multi-party approval service.
+6. **Agent vendors control their CLIs:** Their command-line flags, authentication, sandbox modes, and behavior may change independently of Orix.
+7. **Verification scope is Python-first:** Syntax checks do not execute Python modules; pytest, linters, type checkers, Bandit, and OpenAPI validators do execute as subprocesses. Orix does not claim equivalent independent verification for every programming language.
+
+## Recommended operating practices
+
+- Use a disposable VM or container with restricted credentials and network access for untrusted repositories or agent tasks.
+- Keep production credentials, SSH keys, cloud credentials, and personal data out of the environment used for untrusted code.
+- Review requested permissions before approving workflow stages.
+- Review Git diffs and verification reports before accepting generated changes.
+- Keep Orix, Python, and locally installed coding-agent CLIs updated.
+- Redact tokens, passwords, private source code, and personal paths from bug reports and logs.
+
+## Reporting
+
+See the repository [Security Policy](../SECURITY.md) for private vulnerability-reporting instructions.

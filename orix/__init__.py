@@ -1,12 +1,11 @@
 """
-Orix X - Universal Developer OS CLI Platform
+Orix — Provider-neutral Engineering Control Plane
 
-A model-agnostic developer environment CLI that decouples scaffolding,
-workspace diagnostics, system blueprinting, and multi-stage generation
-from underlying model instances.
+Coordinate local coding agents, persist engineering workflows, and independently
+verify software changes through a CLI-first developer tool.
 """
 
-__version__ = "3.1.0"
+from orix.version import __version__
 __author__ = "Orix Contributors"
 __license__ = "MIT"
 
@@ -24,6 +23,8 @@ from orix.core.memory import LocalMemoryStore
 from orix.core.config import ConfigManager
 from orix.core.task_engine import AgentRegistry, CallableAgentAdapter, Task, TaskContext, TaskEngine
 from orix.core.agent_coordinator import AgentCoordinator, ClaudeCodeAdapter, CodexAdapter, GeminiCLIAdapter
+from orix.core.workflows import Workflow, WorkflowEngine, WorkflowEvent, WorkflowStage
+from orix.core.verification import VerificationEngine, VerificationReport
 
 __all__ = [
     "cli",
@@ -46,4 +47,10 @@ __all__ = [
     "CodexAdapter",
     "ClaudeCodeAdapter",
     "GeminiCLIAdapter",
+    "WorkflowEngine",
+    "Workflow",
+    "WorkflowStage",
+    "WorkflowEvent",
+    "VerificationEngine",
+    "VerificationReport",
 ]
